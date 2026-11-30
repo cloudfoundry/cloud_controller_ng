@@ -1,7 +1,6 @@
 source 'https://rubygems.org'
 
 gem 'addressable'
-gem 'bootsnap', require: false
 gem 'cgi'
 gem 'clockwork', require: false
 gem 'concurrent-ruby'
@@ -47,6 +46,10 @@ end
 
 group :operations do
   gem 'pry-byebug'
+end
+
+group :development, :test do
+  gem 'bootsnap', require: false
 end
 
 group :test do
