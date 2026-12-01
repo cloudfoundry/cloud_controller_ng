@@ -12,7 +12,7 @@ RSpec.describe 'migration to add type/created_at composite index to events table
       expect(db.indexes(:events)).not_to include(:events_type_created_at_id_index)
 
       # Test up migration
-      expect { Sequel::Migrator.run(db, migrations_path, target: current_migration_index, allow_missing_migration_files: true) }.not_to raise_error
+      expect { run_migration }.not_to raise_error
 
       expect(db.indexes(:events)).to include(:events_type_created_at_id_index)
 
@@ -20,15 +20,15 @@ RSpec.describe 'migration to add type/created_at composite index to events table
       expect(db.indexes(:events)[:events_type_created_at_id_index][:columns]).to eq(%i[type created_at id])
 
       # Test up migration idempotency: running again should not fail
-      expect { Sequel::Migrator.run(db, migrations_path, target: current_migration_index, allow_missing_migration_files: true) }.not_to raise_error
+      test_up_migration_idempotency
       expect(db.indexes(:events)).to include(:events_type_created_at_id_index)
 
       # Test down migration
-      expect { Sequel::Migrator.run(db, migrations_path, target: current_migration_index - 1, allow_missing_migration_files: true) }.not_to raise_error
+      expect { revert_migration }.not_to raise_error
       expect(db.indexes(:events)).not_to include(:events_type_created_at_id_index)
 
       # Test down migration idempotency: running again should not fail
-      expect { Sequel::Migrator.run(db, migrations_path, target: current_migration_index - 1, allow_missing_migration_files: true) }.not_to raise_error
+      test_down_migration_idempotency
       expect(db.indexes(:events)).not_to include(:events_type_created_at_id_index)
     end
   end
