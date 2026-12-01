@@ -53,7 +53,7 @@ group :development, :test do
 end
 
 group :test do
-  gem 'factory_bot', '~> 6.5'
+  gem 'factory_bot', '~> 6.7'
   gem 'mock_redis'
   gem 'openapi_first'
   gem 'parallel_tests'
