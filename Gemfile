@@ -69,7 +69,7 @@ group :test do
   gem 'rubocop-capybara'
   gem 'rubocop-factory_bot'
   gem 'rubocop-rails', '~> 2.38'
-  gem 'rubocop-rspec', '~> 3.10'
+  gem 'rubocop-rspec', '~> 3.11'
   gem 'rubocop-rspec_rails'
   gem 'rubocop-sequel', '~> 0.4.1'
   gem 'simplecov', '~> 1.3', require: false
