@@ -10,7 +10,7 @@ module VCAP::CloudController
       # add tag or digest part as fragment to the uri, since ruby uri parser confuses with ':'
       # when it presented in path. We convert user's uri to, for example;
       # docker://docker.io/publish/ubuntu:latest -> docker://docker.io/publish/ubuntu#latest
-      Addressable::URI.new(scheme: 'docker', host: host, path: path, fragment: tag_digest).to_s
+      Addressable::URI.new(scheme: 'docker', authority: host, path: path, fragment: tag_digest).to_s
     end
   end
 end
