@@ -88,8 +88,10 @@ module VCAP::CloudController
       private
 
       def redact_credentials(diff)
-        diff['value'] = Presenters::Censorship::PRIVATE_DATA_HIDDEN if diff.key?('value')
-        diff['was'] = Presenters::Censorship::PRIVATE_DATA_HIDDEN if diff.key?('was')
+        redacted = Presenters::Censorship::PRIVATE_DATA_HIDDEN
+        value = diff['path'].end_with?('/env') ? { 'keys' => redacted } : redacted
+        diff['value'] = value if diff.key?('value')
+        diff['was'] = redacted if diff.key?('was')
       end
 
       # rubocop:todo Metrics/CyclomaticComplexity

@@ -320,7 +320,7 @@ module VCAP::CloudController
         it 'masks the whole env addition when no environment variables were stored' do
           app1_model.update(environment_variables: {})
 
-          expect(subject).to eq([{ 'op' => 'add', 'path' => '/applications/0/env', 'value' => '[PRIVATE DATA HIDDEN]' }])
+          expect(subject).to eq([{ 'op' => 'add', 'path' => '/applications/0/env', 'value' => { 'keys' => '[PRIVATE DATA HIDDEN]' } }])
         end
       end
 
