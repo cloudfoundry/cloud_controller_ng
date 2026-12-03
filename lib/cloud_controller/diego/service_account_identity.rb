@@ -3,6 +3,8 @@ require 'uri'
 module VCAP::CloudController
   module Diego
     class ServiceAccountIdentity
+      # Per-process rejection: API callers see UnprocessableEntity, while process sync
+      # counts the LRP as invalid and continues reconciling other apps.
       class NotReady < CloudController::Errors::ApiError; end
 
       def initialize(app, config, account_guid: app.service_account_guid)
@@ -23,7 +25,7 @@ module VCAP::CloudController
         return {} unless account
 
         endpoint = @config.get(:service_account_token_endpoint)
-        raise CloudController::Errors::ApiError.new_from_details('UnprocessableEntity', 'Service account token endpoint is not configured') unless valid_endpoint?(endpoint)
+        raise NotReady.new_from_details('UnprocessableEntity', 'Service account token endpoint is not configured') unless valid_endpoint?(endpoint)
 
         { 'VCAP_SERVICE_ACCOUNT' => {
           guid: account.guid, name: account.name, client_id: account.client_id,
@@ -45,9 +47,7 @@ module VCAP::CloudController
       def ready_account
         return unless @account_guid
 
-        unless @config.get(:service_accounts_enabled) == true
-          raise CloudController::Errors::ApiError.new_from_details('UnprocessableEntity', 'Service account runtime is not enabled')
-        end
+        raise NotReady.new_from_details('UnprocessableEntity', 'Service account runtime is not enabled') unless @config.get(:service_accounts_enabled) == true
 
         account = ServiceAccountModel.first(guid: @account_guid)
         unless account && account.enabled && account.status == 'ready' && account.entitled_to?(@app.space)
