@@ -30,7 +30,7 @@ module VCAP::CloudController
       end
 
       it 'delegates qualified account lookup to the model while retaining UAA lookup for other users' do
-        account = ServiceAccountModel.create(name: 'payments-worker', space: create(:space, :with_service_account_prefix))
+        account = ServiceAccountModel.create(name: 'payments-worker', space: create(:space, :with_service_account_prefix), status: 'ready')
         account_user = User.new(guid: account.client_id, is_oauth_client: true)
         other_client = User.new(guid: 'other-client', is_oauth_client: true)
         expect(ServiceAccountModel).to receive(:for_client_ids).with([account.client_id, other_client.guid]).and_call_original
@@ -41,6 +41,18 @@ module VCAP::CloudController
         expect(account_user.username).to eq(account.name)
         expect(user1.username).to eq('Username1')
         expect(other_client.username).to be_nil
+      end
+
+      %w[reserved reconciling failed disabled deleting].each do |status|
+        it "does not relabel a client whose matching account is #{status} and has not proven ownership" do
+          account = ServiceAccountModel.create(name: 'payments-worker', space: create(:space, :with_service_account_prefix), status: status)
+          preexisting_client = User.new(guid: account.client_id, is_oauth_client: true)
+          expect(uaa_client).to receive(:usernames_for_ids).with([account.client_id]).and_return({})
+
+          username_populator.transform([preexisting_client])
+
+          expect(preexisting_client.username).to be_nil
+        end
       end
     end
   end
