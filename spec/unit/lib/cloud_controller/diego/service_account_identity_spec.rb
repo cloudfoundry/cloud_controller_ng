@@ -55,5 +55,20 @@ module VCAP::CloudController::Diego
       TestConfig.config[:service_account_token_endpoint] = 'https://user:secret@uaa.example.test/oauth/token/mtls'
       expect { identity.environment }.to raise_error(CloudController::Errors::ApiError, /endpoint/)
     end
+
+    it 'classifies runtime configuration rejections as readiness failures with unchanged API errors' do
+      TestConfig.config[:service_accounts_enabled] = false
+      expect { identity.certificate_properties }.to raise_error(ServiceAccountIdentity::NotReady) { |e|
+        expect(e.name).to eq('UnprocessableEntity')
+        expect(e.message).to match(/runtime is not enabled/)
+      }
+
+      TestConfig.config[:service_accounts_enabled] = true
+      TestConfig.config[:service_account_token_endpoint] = nil
+      expect { identity.environment }.to raise_error(ServiceAccountIdentity::NotReady) { |e|
+        expect(e.name).to eq('UnprocessableEntity')
+        expect(e.message).to match(/token endpoint is not configured/)
+      }
+    end
   end
 end

@@ -31,20 +31,22 @@ module VCAP::CloudController
           expect(bbs_apps_client).to have_received(:bump_freshness).once
         end
 
-        context 'when a missing LRP belongs to a disabled service account' do
-          let(:config) { Config.new({ service_accounts_enabled: true }) }
+        context 'when a missing LRP cannot receive service account credentials' do
+          let(:runtime_config) { { service_accounts_enabled: true, service_account_token_endpoint: 'https://uaa.example.test/oauth/mtls/token' } }
+          let(:account_enabled) { true }
+          let(:config) { Config.new(runtime_config) }
           let(:bbs_transport) { double(:bbs_transport) }
           let(:bbs_apps_client) { BbsAppsClient.new(bbs_transport, config) }
           let!(:blocked_process) { create(:process_model, :diego_runnable, app: create(:app_model, space: create(:space, :with_service_account_prefix))) }
           let!(:healthy_process) { create(:process_model, :diego_runnable) }
 
           before do
-            TestConfig.override(service_accounts_enabled: true, service_account_token_endpoint: 'https://uaa.example.test/oauth/mtls/token')
+            TestConfig.override(**runtime_config)
             CloudController::DependencyLocator.instance.register(:bbs_apps_client, bbs_apps_client)
             account = ServiceAccountModel.create(name: 'blocked-worker', space: blocked_process.space, status: 'ready')
             blocked_process.app.update(service_account: account)
             blocked_process.update(service_account_guid: account.guid)
-            account.update(enabled: false)
+            account.update(enabled: account_enabled)
             allow(bbs_transport).to receive_messages(
               desired_lrp_scheduling_infos: ::Diego::Bbs::Models::DesiredLRPSchedulingInfosResponse.new,
               desire_lrp: ::Diego::Bbs::Models::DesiredLRPResponse.new,
@@ -55,21 +57,42 @@ module VCAP::CloudController
             allow(AppRecipeBuilder).to receive(:new) do |config:, process:|
               recipe = double(:identity_recipe)
               allow(recipe).to receive(:build_app_lrp) do
-                properties = ServiceAccountIdentity.new(process.app, config, account_guid: process.service_account_guid).certificate_properties
-                ::Diego::Bbs::Models::DesiredLRP.new(process_guid: ProcessGuid.from_process(process), certificate_properties: properties)
+                identity = ServiceAccountIdentity.new(process.app, config, account_guid: process.service_account_guid)
+                identity.environment
+                ::Diego::Bbs::Models::DesiredLRP.new(process_guid: ProcessGuid.from_process(process), certificate_properties: identity.certificate_properties)
               end
               recipe
             end
           end
 
-          it 'refuses its new credentials while reconciling healthy apps and refreshing the shared domain', isolation: :truncation do
-            subject.sync
+          shared_examples 'isolates the account-bound process' do
+            it 'refuses its new credentials while reconciling healthy apps and refreshing the shared domain', isolation: :truncation do
+              subject.sync
 
-            expect(bbs_transport).to have_received(:desire_lrp).once.with(
-              have_attributes(process_guid: ProcessGuid.from_process(healthy_process))
-            )
-            expect(bbs_transport).to have_received(:upsert_domain).with(domain: APP_LRP_DOMAIN, ttl: APP_LRP_DOMAIN_TTL)
-            expect(statsd_updater).to have_received(:update_synced_invalid_lrps).with(1)
+              expect(bbs_transport).to have_received(:desire_lrp).once.with(
+                have_attributes(process_guid: ProcessGuid.from_process(healthy_process))
+              )
+              expect(bbs_transport).to have_received(:upsert_domain).with(domain: APP_LRP_DOMAIN, ttl: APP_LRP_DOMAIN_TTL)
+              expect(statsd_updater).to have_received(:update_synced_invalid_lrps).with(1)
+            end
+          end
+
+          context 'because its service account is disabled' do
+            let(:account_enabled) { false }
+
+            it_behaves_like 'isolates the account-bound process'
+          end
+
+          context 'because service accounts are disabled for the foundation' do
+            let(:runtime_config) { { service_accounts_enabled: false, service_account_token_endpoint: 'https://uaa.example.test/oauth/mtls/token' } }
+
+            it_behaves_like 'isolates the account-bound process'
+          end
+
+          context 'because the service account token endpoint is not configured' do
+            let(:runtime_config) { { service_accounts_enabled: true, service_account_token_endpoint: nil } }
+
+            it_behaves_like 'isolates the account-bound process'
           end
         end
 
