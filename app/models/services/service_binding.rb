@@ -98,25 +98,49 @@ module VCAP::CloudController
     end
 
     def before_create
-      capture_service_account_identity! unless @service_account_identity_captured
+      # Runs inside the save transaction, so locks taken here are held until the binding is persisted.
+      if @service_account_identity_captured
+        verify_service_account_identity!
+      else
+        capture_service_account_identity!
+      end
       encode_syslog_drain_url_commas
       super
     end
 
+    # Snapshots the app's account identity for managed bindings. Apps without an assigned
+    # account take no locks; a binding without identity remains valid if one is assigned later.
     def capture_service_account_identity!
-      if app && service_instance.is_a?(ManagedServiceInstance)
-        app.lock!
-        account = app.service_account
-        account&.lock!
-        if account && !(account.organization_id == app.space.organization_id &&
-            account.db[:service_account_space_entitlements].where(service_account_guid: account.guid, space_guid: app.space_guid).for_update.first)
-          errors.add(:service_account, 'must be entitled to the app space')
-          raise validation_failed_error
-        end
-        self.service_account_guid = account&.guid
+      if app && service_instance.is_a?(ManagedServiceInstance) && app.service_account_guid
+        db.transaction(savepoint: true) { self.service_account_guid = lock_entitled_service_account&.guid }
       end
       @service_account_identity_captured = true
     end
+
+    # Rechecks a snapshot captured before an unlocked broker request; callers persist the binding in the same transaction.
+    def verify_service_account_identity!
+      return unless service_account_guid
+
+      current = lock_entitled_service_account
+      return if current&.guid == service_account_guid
+
+      errors.add(:service_account, 'must match the app service account captured before the broker request')
+      raise validation_failed_error
+    end
+
+    def lock_entitled_service_account
+      app.lock!
+      account = app.service_account
+      account&.lock!
+      if account && !(account.organization_id == app.space.organization_id &&
+          account.db[:service_account_space_entitlements].where(service_account_guid: account.guid, space_guid: app.space_guid).for_update.first)
+        errors.add(:service_account, 'must be entitled to the app space')
+        raise validation_failed_error
+      end
+      account
+    end
+
+    private :verify_service_account_identity!, :lock_entitled_service_account
 
     def encode_syslog_drain_url_commas
       return unless syslog_drain_url
