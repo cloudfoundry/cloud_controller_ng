@@ -42,6 +42,32 @@ module VCAP::CloudController
         allow(client).to receive(:bind).and_return({ async: false, binding: binding_params, operation: nil })
       end
 
+      # Probes from a separate connection whether another transaction holds a row lock.
+      def row_locked?(model_class, guid)
+        Thread.new do
+          model_class.db.transaction { model_class.where(guid:).for_update.nowait.all }
+          false
+        rescue Sequel::DatabaseError
+          true
+        end.value
+      end
+
+      context 'without a service account' do
+        it 'does not hold the app row lock during the broker request', isolation: :truncation do
+          app_guid = app.guid
+          app_locked_during_bind = nil
+          allow(client).to receive(:bind) do
+            app_locked_during_bind = row_locked?(AppModel, app_guid)
+            { async: false, binding: {}, operation: nil }
+          end
+
+          binding = service_binding_create.create(app, service_instance, message, volume_mount_services_enabled, accepts_incomplete)
+
+          expect(app_locked_during_bind).to be(false)
+          expect(binding.reload.service_account_guid).to be_nil
+        end
+      end
+
       context 'with a service account' do
         let(:app) { create(:app_model, space: create(:space, :with_service_account_prefix)) }
         let(:account) { ServiceAccountModel.create(name: 'broker-worker', space: app.space, status: 'ready') }
@@ -52,13 +78,27 @@ module VCAP::CloudController
           expect(client).to receive(:bind) do |binding, **|
             expect(binding.service_account_guid).to eq(account.guid)
             expect(binding).to be_new
-            expect(ServiceBinding.db.in_transaction?).to be(true)
             { async: false, binding: {}, operation: nil }
           end
 
           binding = service_binding_create.create(app, service_instance, message, volume_mount_services_enabled, accepts_incomplete)
 
           expect(binding.reload.service_account_guid).to eq(account.guid)
+        end
+
+        it 'does not hold app or account row locks during the broker request', isolation: :truncation do
+          app_guid = app.guid
+          account_guid = account.guid
+          locks_during_bind = nil
+          allow(client).to receive(:bind) do
+            locks_during_bind = { app: row_locked?(AppModel, app_guid), account: row_locked?(ServiceAccountModel, account_guid) }
+            { async: false, binding: {}, operation: nil }
+          end
+
+          binding = service_binding_create.create(app, service_instance, message, volume_mount_services_enabled, accepts_incomplete)
+
+          expect(locks_during_bind).to eq({ app: false, account: false })
+          expect(binding.reload.service_account_guid).to eq(account_guid)
         end
 
         it 'rejects a revoked entitlement before contacting the broker' do
@@ -71,40 +111,49 @@ module VCAP::CloudController
           expect(ServiceBinding.count).to eq(0)
         end
 
-        it 'serializes concurrent unassignment until the identity-bearing binding is persisted', isolation: :truncation do
-          app_guid = app.guid
-          broker_called = Queue.new
-          finish_broker = Queue.new
-          writer_started = Queue.new
-          allow(client).to receive(:bind) do |binding, **|
-            broker_called << binding.service_account_guid
-            finish_broker.pop
-            { async: false, binding: {}, operation: nil }
-          end
-          instance = service_instance
-          binding_message = message
-          creator = Thread.new do
-            service_binding_create.create(AppModel.first(guid: app_guid), instance, binding_message, true, false)
-          end
-          expect(Timeout.timeout(10) { broker_called.pop }).to eq(account.guid)
-          writer = Thread.new do
-            writer_started << true
-            AppAssignServiceAccount.new(double(can_write_to_active_space?: true)).assign(AppModel.first(guid: app_guid), nil)
-          rescue AppAssignServiceAccount::Conflict => e
-            e
-          end
-          Timeout.timeout(10) { writer_started.pop }
-          finish_broker << true
+        context 'when the captured identity changes during the broker request', isolation: :truncation do
+          let(:app_guid) { app.guid }
+          let(:account_guid) { account.guid }
+          let(:writers) { [] }
 
-          binding = Timeout.timeout(10) { creator.value }
-          expect(Timeout.timeout(10) { writer.value }).to be_a(AppAssignServiceAccount::Conflict)
-          expect(binding.reload.service_account_guid).to eq(account.guid)
-          expect(app.reload.service_account_guid).to eq(account.guid)
-        ensure
-          finish_broker << true if finish_broker
-          [creator, writer].compact.each do |thread|
-            thread.kill if thread.alive?
-            thread.join
+          # Joined after the example so a writer blocked by a lock can finish once the creator's transaction ends.
+          after { writers.each(&:join) }
+
+          # Commits a concurrent change from a separate connection while the broker request is in flight.
+          def commit_concurrently(&)
+            writers << (writer = Thread.new(&))
+            raise 'concurrent change blocked by a lock held across the broker request' unless writer.join(5)
+
+            writer.value
+          end
+
+          it 'rejects the binding and unbinds at the broker when the app account is unassigned' do
+            allow(client).to receive(:bind) do
+              commit_concurrently { AppAssignServiceAccount.new(double(can_write_to_active_space?: true)).assign(AppModel.first(guid: app_guid), nil) }
+              { async: false, binding: {}, operation: nil }
+            end
+
+            expect do
+              service_binding_create.create(app, service_instance, message, volume_mount_services_enabled, accepts_incomplete)
+            end.to raise_error(Sequel::ValidationFailed, /service account/)
+
+            expect(client).to have_received(:unbind)
+            expect(ServiceBinding.count).to eq(0)
+            expect(app.reload.service_account_guid).to be_nil
+          end
+
+          it 'rejects the binding and unbinds at the broker when the app space entitlement is revoked' do
+            allow(client).to receive(:bind) do
+              commit_concurrently { ServiceAccountModel.first(guid: account_guid).remove_all_entitled_spaces }
+              { async: false, binding: {}, operation: nil }
+            end
+
+            expect do
+              service_binding_create.create(app, service_instance, message, volume_mount_services_enabled, accepts_incomplete)
+            end.to raise_error(Sequel::ValidationFailed, /entitled/)
+
+            expect(client).to have_received(:unbind)
+            expect(ServiceBinding.count).to eq(0)
           end
         end
 
