@@ -36,7 +36,7 @@ module VCAP::CloudController
             raise ServiceAccountProvision::Conflict.new('service account operation is already in progress')
           end
 
-          if account.status == 'reserved' && !account.in_use?
+          if account.never_registered? && !account.in_use?
             Repositories::ServiceAccountEventRepository.record(account, 'delete', @user_audit_info, { recursive: true })
             account.destroy
             locally_deleted = true

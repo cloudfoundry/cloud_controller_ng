@@ -103,17 +103,23 @@ class ServiceAccountsController < ApplicationController
   def destroy
     account = readable_account
     authorize_account_management!(account)
-    require_provisioning!
     job = nil
     account.db.transaction do
       account.lock!
       authorize_account_management!(account)
       lifecycle_conflict!('service account is still assigned or in use') if account.in_use?
       reject_active_operation!(account)
-      account.update(enabled: false, status: 'deleting')
-      job = enqueue_lifecycle(account, 'delete')
       Repositories::ServiceAccountEventRepository.record(account, 'delete', user_audit_info)
+      if account.never_registered?
+        account.destroy
+      else
+        require_provisioning!
+        account.update(enabled: false, status: 'deleting')
+        job = enqueue_lifecycle(account, 'delete')
+      end
     end
+    return head :no_content unless job
+
     head :accepted, 'Location' => url_builder.build_url(path: "/v3/jobs/#{job.guid}")
   end
 

@@ -49,7 +49,7 @@ org are platform controlled. Account representations expose `organization` and
 | GET | `/v3/service_accounts/:guid` | Read account; Org Managers also see zero-entitlement accounts |
 | GET | `/v3/service_accounts/:guid/apps` | Read assigned apps visible to caller |
 | PATCH | `/v3/service_accounts/:guid` | Metadata or async enable/disable |
-| DELETE | `/v3/service_accounts/:guid` | Async unused-account cleanup |
+| DELETE | `/v3/service_accounts/:guid` | Unused-account cleanup: 204 for never-provisioned reservations, otherwise 202 with an async UAA cleanup job |
 | GET | `/v3/service_accounts/:guid/relationships/spaces` | List entitled space GUIDs |
 | POST | `/v3/service_accounts/:guid/relationships/spaces` | Add `{ "data": [{ "guid": "SPACE_GUID" }] }` |
 | DELETE | `/v3/service_accounts/:guid/relationships/spaces/:space_guid` | Revoke entitlement |
@@ -95,6 +95,9 @@ Disable removes the managed registration asynchronously, stopping new token
 issuance when effective. Existing JWTs, certificate routes and external sessions
 remain valid until their own expiry/revocation. Enable recreates the registration
 and retains resource roles. Delete requires no desired/active/binding references.
+A `reserved` account never reached UAA, so it is deleted synchronously without a
+UAA call, even while service accounts are disabled; other states require enabled
+provisioning and remove the managed client asynchronously.
 Space deletion removes workloads/entitlement but retains the org account and
 authentication. Org deletion cleans workloads, managed UAA clients and accounts
 retryably; failed cleanup retains a deleting org. Service-account deletion does

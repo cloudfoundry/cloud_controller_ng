@@ -92,6 +92,12 @@ module VCAP::CloudController
         TaskModel.where(service_account_guid: guid, state: [TaskModel::PENDING_STATE, TaskModel::RUNNING_STATE, TaskModel::CANCELING_STATE]).any?
     end
 
+    # Every lifecycle operation moves the account out of 'reserved' under its lock before
+    # queuing UAA work, so a reserved account has no managed client and can be deleted locally.
+    def never_registered?
+      status == 'reserved'
+    end
+
     def in_use_in_space?(space)
       app_guids = AppModel.where(space_guid: space.guid).select(:guid)
       apps_dataset.where(space_guid: space.guid).any? || ServiceBinding.where(app_guid: app_guids, service_account_guid: guid).any? ||
