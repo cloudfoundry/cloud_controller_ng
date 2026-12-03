@@ -23,7 +23,9 @@ module VCAP::CloudController
         begin
           account.db.transaction(savepoint: true) do
             principal = User.first(guid: account.client_id)
-            raise Conflict.new('principal identity collision') if principal && !principal.is_oauth_client
+            # Only an explicitly classified user is a collision. Unclassified (nil) principals arise
+            # from role grants before first authentication; the first client token classifies them.
+            raise Conflict.new('principal identity collision') if principal&.is_oauth_client == false
 
             desired = registration(account)
             existing = existing_client(account.client_id)
