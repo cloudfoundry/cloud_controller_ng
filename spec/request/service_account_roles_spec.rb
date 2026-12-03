@@ -50,4 +50,24 @@ RSpec.describe 'Explicit service account resource roles' do
     post '/v3/apps', { name: 'unauthorized', relationships: { space: { data: { guid: other.guid } } } }.to_json, headers_for(principal, client: true)
     expect(last_response.status).to eq(422)
   end
+
+  it 'provisions and authorizes an account whose roles were granted through the API before first bind' do
+    pregranted = VCAP::CloudController::ServiceAccountModel.create(name: 'pregranted-worker', space: space)
+    [['organization_user', :organization, space.organization.guid], ['space_developer', :space, space.guid]].each do |type, resource, guid|
+      post '/v3/roles', {
+        type: type,
+        relationships: { user: { data: { guid: pregranted.client_id } }, resource => { data: { guid: guid } } }
+      }.to_json, admin_headers_for(admin)
+      expect(last_response.status).to eq(201)
+    end
+    user = VCAP::CloudController::User.first(guid: pregranted.client_id)
+    expect(user.is_oauth_client).to be_nil
+
+    VCAP::CloudController::ServiceAccountProvision.new(clients, identity_ca_ref: 'diego-instance-identity').provision(pregranted)
+    expect(pregranted.reload.status).to eq('ready')
+
+    post '/v3/apps', { name: 'pregranted-app', relationships: { space: { data: { guid: space.guid } } } }.to_json, headers_for(user, client: true)
+    expect(last_response.status).to eq(201)
+    expect(user.reload.is_oauth_client).to be(true)
+  end
 end

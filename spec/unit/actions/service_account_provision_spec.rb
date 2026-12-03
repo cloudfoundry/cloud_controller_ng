@@ -84,6 +84,21 @@ module VCAP::CloudController
       expect(account.reload.status).to eq('failed')
     end
 
+    it 'provisions an account whose unclassified principal received roles before first authentication' do
+      principal = create(:user, guid: account.client_id, is_oauth_client: nil)
+      space = create(:space)
+      space.organization.add_user(principal)
+      space.add_developer(principal)
+      allow(clients).to receive(:get).and_raise(CF::UAA::NotFound)
+      expect(clients).to receive(:add).with(:client, registration)
+
+      action.provision(account)
+
+      expect(account.reload.status).to eq('ready')
+      expect(principal.reload.is_oauth_client).to be_nil
+      expect(principal.spaces).to include(space)
+    end
+
     it 'leaves independently managed CAPI users and their roles untouched during provisioning' do
       principal = create(:user, guid: account.client_id, is_oauth_client: true)
       space = create(:space)
