@@ -402,12 +402,51 @@ RSpec.describe 'Service accounts' do
     end
 
     it 'refuses to delete an unmanaged colliding client' do
+      account.update(status: 'failed')
       allow(clients).to receive(:get).and_return('client_id' => account.client_id)
       delete account_path, nil, headers('space_developer')
       expect(last_response.status).to eq(202)
       expect(Delayed::Worker.new.work_off).to eq([0, 1])
       expect(clients).not_to have_received(:delete)
       expect(account.reload.status).to eq('failed')
+    end
+
+    context 'when the account never reached UAA' do
+      [true, false].each do |enabled|
+        it "deletes the reservation locally without UAA when service accounts are #{enabled ? 'enabled' : 'disabled'}" do
+          TestConfig.override(service_accounts_enabled: enabled)
+          guid = account.guid
+          delete account_path, nil, headers('space_developer')
+
+          expect(last_response.status).to eq(204)
+          expect(VCAP::CloudController::ServiceAccountModel.first(guid:)).to be_nil
+          expect(Delayed::Job.count).to eq(0)
+          expect(clients).not_to have_received(:get)
+          expect(clients).not_to have_received(:delete)
+          expect(VCAP::CloudController::Event.where(type: 'audit.service_account.delete', actee: guid).count).to eq(1)
+          post '/v3/service_accounts', body.to_json, headers('space_developer')
+          expect(last_response.status).to eq(409)
+          expect(last_response.body).to include('already reserved')
+        end
+      end
+
+      it 'still rejects local deletion while the reservation is assigned to an app' do
+        TestConfig.override(service_accounts_enabled: false)
+        create(:app_model, space: space, service_account: account)
+        delete account_path, nil, headers('space_developer')
+        expect(last_response.status).to eq(409)
+        expect(account.reload.status).to eq('reserved')
+      end
+    end
+
+    it 'requires provisioning to delete an account that reached UAA' do
+      provisioner.provision(account)
+      TestConfig.override(service_accounts_enabled: false)
+      delete account_path, nil, headers('space_developer')
+      expect(last_response.status).to eq(409)
+      expect(last_response.body).to include('service accounts are not enabled')
+      expect(account.reload.status).to eq('ready')
+      expect(Delayed::Job.count).to eq(0)
     end
 
     it 'rejects deletion while an unbound app still has the account in a running launch snapshot' do
