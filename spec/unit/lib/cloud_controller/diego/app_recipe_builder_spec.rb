@@ -356,12 +356,23 @@ module VCAP::CloudController
 
           it_behaves_like 'creating a desired lrp'
 
-          it 'adds no organization query for account-free certificate properties of a process loaded like process sync' do
-            synced = ProcessModel.where(id: process.id).
-                     eager(:desired_droplet, :space, :service_bindings, { routes: :domain }, { app: :buildpack_lifecycle_data }).all.first
-            recipe = AppRecipeBuilder.new(config:, process: synced, ssh_key:)
+          context 'with a process loaded like process sync' do
+            let(:synced_recipe) do
+              synced = ProcessModel.where(id: process.id).
+                       eager(:desired_droplet, :space, :service_bindings, { routes: :domain }, { app: :buildpack_lifecycle_data }).all.first
+              AppRecipeBuilder.new(config: config, process: synced, ssh_key: ssh_key)
+            end
 
-            expect { recipe.build_app_lrp }.to have_queried_db_times(/FROM .organizations./i, 1)
+            # The base recipe already loads process.organization (metric tags) and app.organization (network properties).
+            it 'issues no more organization queries than the base recipe' do
+              recipe = synced_recipe
+              expect { recipe.build_app_lrp }.to have_queried_db_times(/FROM .organizations./i, 2)
+            end
+
+            it 'reuses the app organization association for account-free certificate properties' do
+              recipe = synced_recipe
+              expect { recipe.build_app_lrp }.to have_queried_db_times(/FROM .organizations. INNER JOIN .spaces. ON [^)]+\) WHERE/i, 1)
+            end
           end
 
           context 'with a launched service account' do
