@@ -101,6 +101,63 @@ module VCAP::CloudController
           expect(org_guids).not_to include(other_org.guid)
         end
       end
+
+      context 'with service account sources' do
+        let(:org) { create(:organization, service_account_prefix: 'route-team') }
+        let(:user) { create(:user) }
+        let(:readable_spaces) { Array.new(3) { create(:space, organization: org) } }
+        let(:unreadable_space) { create(:space, organization: org) }
+
+        def account_policy(name, space)
+          ServiceAccountModel.create(name: name, space: space)
+          create(:route_policy, source: "cf:svc:route-team:#{name}", route_id: route.id)
+        end
+
+        def decorated_account_guids(policies)
+          decorator.decorate({}, policies)[:included][:service_accounts].pluck(:guid)
+        end
+
+        def queries_during
+          stub = allow(Sequel::Model.db).to receive(:_execute)
+          stub.and_call_original
+          calls = stub.and_record_arguments
+          yield
+          calls.size
+        ensure
+          allow(Sequel::Model.db).to receive(:_execute).and_call_original
+        end
+
+        before do
+          allow(Permissions).to receive(:new).and_call_original
+          org.add_user(user)
+          readable_spaces.each { |space| space.add_developer(user) }
+          SecurityContext.set(user, { 'scope' => [] })
+        end
+
+        it 'includes accounts entitled to readable spaces and excludes the rest' do
+          readable = account_policy('readable-worker', readable_spaces.first)
+          hidden = account_policy('hidden-worker', unreadable_space)
+
+          expect(decorated_account_guids([readable, hidden])).to eq([readable.source_guid])
+        end
+
+        it 'includes zero-entitlement accounts for managers of the owning organization' do
+          policy = account_policy('managed-worker', unreadable_space)
+          ServiceAccountModel.first(guid: policy.source_guid).remove_all_entitled_spaces
+          org.add_manager(user)
+
+          expect(decorated_account_guids([policy])).to eq([policy.source_guid])
+        end
+
+        it 'resolves readability and presentation with a constant number of queries' do
+          one = [account_policy('worker-0', readable_spaces[0])]
+          many = one + [account_policy('worker-1', readable_spaces[1]), account_policy('worker-2', readable_spaces[2])]
+
+          single = queries_during { decorator.decorate({}, one) }
+          expect(queries_during { decorator.decorate({}, many) }).to eq(single)
+          expect(decorated_account_guids(many)).to match_array(many.map(&:source_guid))
+        end
+      end
     end
   end
 end
