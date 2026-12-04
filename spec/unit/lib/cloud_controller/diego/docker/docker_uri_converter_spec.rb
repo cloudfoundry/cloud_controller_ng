@@ -73,6 +73,54 @@ module VCAP::CloudController
         end
       end
 
+      context('and the host is an IPv6 literal with a port') do
+        let(:image_url) { '[::1]:5000/image' }
+
+        it 'builds the correct rootFS path' do
+          expect(converter.convert(image_url)).to eq('docker://[::1]:5000/image')
+        end
+      end
+
+      context('and the port is zero') do
+        let(:image_url) { 'example.com:0/image' }
+
+        it 'drops the port' do
+          expect(converter.convert(image_url)).to eq('docker://example.com/image')
+        end
+      end
+
+      context('and the port has leading zeros') do
+        let(:image_url) { 'example.com:05000/image' }
+
+        it 'normalizes the port' do
+          expect(converter.convert(image_url)).to eq('docker://example.com:5000/image')
+        end
+      end
+
+      context('and the port is not numeric') do
+        let(:image_url) { 'example.com:abc/image' }
+
+        it 'raises an InvalidURIError' do
+          expect { converter.convert(image_url) }.to raise_error(Addressable::URI::InvalidURIError, /Invalid port number/)
+        end
+      end
+
+      context('and the port is empty') do
+        let(:image_url) { 'example.com:/image' }
+
+        it 'raises an InvalidURIError' do
+          expect { converter.convert(image_url) }.to raise_error(Addressable::URI::InvalidURIError, /Invalid port number/)
+        end
+      end
+
+      context('and the registry contains userinfo') do
+        let(:image_url) { 'user:pass@example.com/image' }
+
+        it 'keeps the userinfo in the rootFS path' do
+          expect(converter.convert(image_url)).to eq('docker://user:pass@example.com/image')
+        end
+      end
+
       context('and user/image') do
         let(:image_url) { '10.244.2.6:8080/user/image' }
 
