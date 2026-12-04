@@ -63,5 +63,42 @@ module VCAP::CloudController
       account.destroy
       expect(RoutePolicy.first(guid: policy.guid)).to be_nil
     end
+
+    context 'when account deletion removes route grants', isolation: :truncation do
+      let(:org) { create(:organization, service_account_prefix: 'route-team') }
+      let(:space) { create(:space, organization: org) }
+      let!(:account) { ServiceAccountModel.create(name: 'route-worker', space: space) }
+      let(:route) { create(:route, space: space, domain: create(:private_domain, owning_organization: org, enforce_route_policies: true)) }
+      let!(:policy) { create(:route_policy, route: route, source: 'cf:svc:route-team:route-worker') }
+      let(:notifications) { [] }
+
+      before do
+        allow_any_instance_of(RoutePolicy).to receive(:notify_diego) do |removed|
+          notifications << [removed.guid, ServiceAccountModel.db.in_transaction?]
+        end
+      end
+
+      it 'does not publish removals when the deletion rolls back' do
+        ServiceAccountModel.db.transaction do
+          ServiceAccountModel.db.transaction(savepoint: true) do
+            account.destroy
+            raise Sequel::Rollback
+          end
+        end
+
+        expect(notifications).to be_empty
+        expect(RoutePolicy.first(guid: policy.guid)).not_to be_nil
+      end
+
+      it 'publishes each removal once, after the deletion commits' do
+        ServiceAccountModel.db.transaction do
+          ServiceAccountModel.db.transaction(savepoint: true) { account.destroy }
+          expect(notifications).to be_empty
+        end
+
+        expect(notifications).to eq([[policy.guid, false]])
+        expect(RoutePolicy.first(guid: policy.guid)).to be_nil
+      end
+    end
   end
 end
