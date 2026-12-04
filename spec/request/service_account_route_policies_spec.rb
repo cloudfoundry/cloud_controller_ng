@@ -64,6 +64,31 @@ module VCAP::CloudController
       expect(RoutePolicy.first(guid: policy.guid)).to be_nil
     end
 
+    context 'when presenting several account sources' do
+      let(:org) { create(:organization, service_account_prefix: 'route-team') }
+      let(:space) { create(:space, organization: org) }
+      let(:route) { create(:route, space: space, domain: create(:private_domain, owning_organization: org, enforce_route_policies: true)) }
+      let(:headers) { admin_headers_for(create(:user)) }
+      let!(:sources) do
+        %w[first-worker second-worker third-worker].map do |name|
+          ServiceAccountModel.create(name: name, space: space)
+          create(:route_policy, route: route, source: "cf:svc:route-team:#{name}").source
+        end
+      end
+
+      it 'lists policies with one batched account query' do
+        expect { get '/v3/route_policies', nil, headers }.to have_queried_db_times(/FROM .service_accounts./i, 1)
+        expect(last_response.status).to eq(200)
+        expect(parsed_response['resources'].pluck('source')).to match_array(sources)
+      end
+
+      it 'includes route policies with one batched account query' do
+        expect { get "/v3/routes/#{route.guid}?include=route_policies", nil, headers }.to have_queried_db_times(/FROM .service_accounts./i, 1)
+        expect(last_response.status).to eq(200)
+        expect(parsed_response.dig('included', 'route_policies').pluck('source')).to match_array(sources)
+      end
+    end
+
     context 'when account deletion removes route grants', isolation: :truncation do
       let(:org) { create(:organization, service_account_prefix: 'route-team') }
       let(:space) { create(:space, organization: org) }

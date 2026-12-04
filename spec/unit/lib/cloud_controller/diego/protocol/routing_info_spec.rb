@@ -281,6 +281,29 @@ module VCAP::CloudController
                 expect(mtls_entry['options']['route_policy_sources']).to include("cf:space:#{valid_uuid}")
               end
 
+              context 'when routes grant service account sources' do
+                let(:second_route) { create(:route, host: 'other', domain: enforce_domain, space: space) }
+                let(:accounts) do
+                  space.organization.update(service_account_prefix: 'route-team')
+                  %w[first-worker second-worker third-worker].map { |name| ServiceAccountModel.create(name: name, space: space) }
+                end
+
+                before do
+                  create(:route_mapping_model, app: process.app, route: second_route, process_type: process.type)
+                  accounts.each do |account|
+                    [mtls_route, second_route].each { |route| create(:route_policy, source: "cf:svc:route-team:#{account.name}", route_id: route.id) }
+                  end
+                end
+
+                it 'resolves every account source with one batched account query' do
+                  info = nil
+                  expect { info = routing_info.routing_info }.to have_queried_db_times(/FROM .service_accounts./i, 1)
+
+                  sources = info['http_routes'].find { |r| r['hostname'] == 'other.mtls.example.com' }['options']['route_policy_sources'].split(',')
+                  expect(sources).to match_array(accounts.map { |account| "cf:svc:route-team:#{account.name}" })
+                end
+              end
+
               context 'when the route has no route policies' do
                 before do
                   app_policy.destroy
