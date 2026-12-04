@@ -9,7 +9,7 @@ module VCAP::CloudController
         end
 
         def routing_info
-          process_eager = ProcessModel.eager(route_mappings: { route: %i[domain route_binding route_policies] }).where(id: process.id).all
+          process_eager = ProcessModel.eager(route_mappings: { route: [:domain, :route_binding, { route_policies: :service_account }] }).where(id: process.id).all
 
           return {} if process_eager.empty?
 

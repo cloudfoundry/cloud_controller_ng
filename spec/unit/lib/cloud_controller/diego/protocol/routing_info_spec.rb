@@ -281,6 +281,10 @@ module VCAP::CloudController
                 expect(mtls_entry['options']['route_policy_sources']).to include("cf:space:#{valid_uuid}")
               end
 
+              it 'does not query service accounts for non-account sources' do
+                expect { routing_info.routing_info }.to have_queried_db_times(/FROM .service_accounts./i, 0)
+              end
+
               context 'when routes grant service account sources' do
                 let(:second_route) { create(:route, host: 'other', domain: enforce_domain, space: space) }
                 let(:accounts) do

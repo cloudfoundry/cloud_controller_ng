@@ -23,7 +23,7 @@ class RoutePoliciesController < ApplicationController
 
     render status: :ok, json: Presenters::V3::PaginatedListPresenter.new(
       presenter: Presenters::V3::RoutePolicyPresenter,
-      paginated_result: SequelPaginator.new.get_page(dataset, message.try(:pagination_options)),
+      paginated_result: SequelPaginator.new.get_page(dataset.eager(:service_account), message.try(:pagination_options)),
       path: '/v3/route_policies',
       message: message,
       decorators: decorators

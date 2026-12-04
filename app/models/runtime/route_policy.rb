@@ -11,12 +11,34 @@ module VCAP::CloudController
     one_to_many :labels, class: 'VCAP::CloudController::RoutePolicyLabelModel', key: :resource_guid, primary_key: :guid
     one_to_many :annotations, class: 'VCAP::CloudController::RoutePolicyAnnotationModel', key: :resource_guid, primary_key: :guid
 
+    # Meaningful only for 'svc' sources; eager-load it wherever policies are presented in bulk.
+    # The eager loader skips the query when no loaded policy has an account source.
+    many_to_one :service_account,
+                class: 'VCAP::CloudController::ServiceAccountModel',
+                key: :source_guid,
+                primary_key: :guid,
+                eager_loader: proc { |eo|
+                  id_map = {}
+                  eo[:rows].each do |policy|
+                    policy.associations[:service_account] = nil
+                    (id_map[policy.source_guid] ||= []) << policy if policy.source_type == 'svc'
+                  end
+                  next if id_map.empty?
+
+                  ds = ServiceAccountModel.where(guid: id_map.keys)
+                  ds = ds.eager(eo[:associations]) if eo[:associations]
+                  ds = eo[:eager_block].call(ds) if eo[:eager_block]
+                  ds.all do |account|
+                    id_map[account.guid].each { |policy| policy.associations[:service_account] = account }
+                  end
+                }
+
     add_association_dependencies labels: :destroy
     add_association_dependencies annotations: :destroy
 
     def source
       if source_type == 'svc'
-        account = ServiceAccountModel.first(guid: source_guid)
+        account = service_account
         return "cf:svc:#{account.identity_prefix}:#{account.name}" if account
       end
       source_guid.to_s.empty? ? 'cf:any' : "cf:#{source_type}:#{source_guid}"

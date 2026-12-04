@@ -9,7 +9,7 @@ module VCAP::CloudController
 
         class << self
           def associated_resources
-            super + [:route]
+            super + %i[route service_account]
           end
         end
 
