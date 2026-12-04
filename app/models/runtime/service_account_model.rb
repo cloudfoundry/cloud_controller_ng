@@ -13,6 +13,14 @@ module VCAP::CloudController
       identities.empty? ? where(false) : where(Sequel.|(*identities))
     end
 
+    # Accounts entitled to a space the user can read, or owned by an organization the user manages.
+    def self.readable_by(permission_queryer, user)
+      return dataset if permission_queryer.can_read_globally?
+
+      entitled = db[:service_account_space_entitlements].where(space_guid: permission_queryer.readable_space_guids_query).select(:service_account_guid)
+      where(Sequel.|({ guid: entitled }, { organization_id: user.managed_organizations_dataset.select(:id) }))
+    end
+
     # Creation input for the initial entitlement; never persisted as ownership.
     attr_accessor :space
 

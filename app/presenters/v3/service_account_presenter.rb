@@ -7,6 +7,12 @@ module VCAP::CloudController
       class ServiceAccountPresenter < BasePresenter
         include Mixins::MetadataPresentationHelpers
 
+        class << self
+          def associated_resources
+            super + %i[organization entitled_spaces]
+          end
+        end
+
         def to_hash
           {
             guid: @resource.guid,
