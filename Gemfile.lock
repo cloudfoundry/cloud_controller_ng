@@ -214,7 +214,7 @@ GEM
     pry-byebug (3.12.0)
       byebug (~> 13.0)
       pry (>= 0.13, < 0.17)
-    public_suffix (7.0.5)
+    public_suffix (7.1.0)
     puma (8.1.4)
       nio4r (~> 2.0)
     racc (1.8.1)
