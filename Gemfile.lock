@@ -356,7 +356,7 @@ GEM
       sexp_processor (~> 4.16)
     rubyzip (3.7.1)
     securerandom (0.4.1)
-    sequel (5.111.0)
+    sequel (5.111.1)
       bigdecimal
     sequel_pg (1.21.0)
       pg (>= 0.18.0, != 1.2.0)
