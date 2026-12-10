@@ -7,6 +7,7 @@ module VCAP::CloudController
     let(:periodic_updater) { instance_double(VCAP::CloudController::Metrics::PeriodicUpdater) }
     let(:request_metrics) { instance_double(VCAP::CloudController::Metrics::RequestMetrics) }
     let(:routing_api_client) { instance_double(VCAP::CloudController::RoutingApi::Client, router_group_guid: '') }
+    let(:metrics_threads) { [] }
 
     let(:argv) { [] }
 
@@ -34,9 +35,14 @@ module VCAP::CloudController
       allow(periodic_updater).to receive(:setup_updates)
       allow(VCAP::PidFile).to receive(:new) { double(:pidfile, unlink_at_exit: nil) }
       allow_any_instance_of(VCAP::CloudController::ApiMetricsWebserver).to receive(:start)
+      allow(Thread).to receive(:new).and_wrap_original do |original, *args, &block|
+        original.call(*args, &block).tap { |thread| metrics_threads << thread }
+      end
     end
 
     after do
+      # Finish metrics startup while this example's mocks are still installed.
+      metrics_threads.each(&:join)
       VCAP::AppLogEmitter.instance_variable_set(:@emitter, nil)
       VCAP::AppLogEmitter.instance_variable_set(:@logger, nil)
     end
