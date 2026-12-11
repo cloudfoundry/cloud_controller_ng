@@ -164,7 +164,7 @@ GEM
     mutex_m (0.3.0)
     mysql2 (0.5.7)
       bigdecimal
-    newrelic_rpm (10.9.1)
+    newrelic_rpm (10.10.0)
       logger
     nio4r (2.7.5)
     nokogiri (1.19.7)
