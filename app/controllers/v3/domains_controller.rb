@@ -31,7 +31,7 @@ class DomainsController < ApplicationController
       paginated_result: paginated_result,
       path: '/v3/domains',
       message: message,
-      extra_presenter_args: presenter_args(paginated_result:)
+      extra_presenter_args: presenter_args(domains: paginated_result.records)
     )
   end
 
@@ -42,7 +42,7 @@ class DomainsController < ApplicationController
     domain = find_domain(message)
     domain_not_found! unless domain
 
-    render status: :ok, json: Presenters::V3::DomainPresenter.new(domain, **presenter_args)
+    render status: :ok, json: Presenters::V3::DomainPresenter.new(domain, **presenter_args(domains: [domain]))
   end
 
   def create
@@ -60,7 +60,7 @@ class DomainsController < ApplicationController
     unprocessable!("Router group with guid '#{message.router_group_guid}' not found.") if message.router_group_guid.present? && fetch_router_group(message.router_group_guid).nil?
     domain = DomainCreate.new.create(message: message, shared_organizations: shared_org_objects)
 
-    render status: :created, json: Presenters::V3::DomainPresenter.new(domain, **presenter_args)
+    render status: :created, json: Presenters::V3::DomainPresenter.new(domain, **presenter_args(domains: [domain]))
   rescue DomainCreate::Error => e
     unprocessable!(e)
   end
@@ -95,7 +95,7 @@ class DomainsController < ApplicationController
 
     domain = DomainUpdate.new.update(domain:, message:)
 
-    render status: :ok, json: Presenters::V3::DomainPresenter.new(domain, **presenter_args)
+    render status: :ok, json: Presenters::V3::DomainPresenter.new(domain, **presenter_args(domains: [domain]))
   end
 
   def destroy
@@ -132,7 +132,7 @@ class DomainsController < ApplicationController
     unprocessable!('Domains cannot be shared with other organizations unless they are scoped to an organization.') unless domain.private?
 
     DomainUpdateSharedOrgs.update(domain: domain, shared_organizations: shared_orgs)
-    render status: :ok, json: Presenters::V3::DomainSharedOrgsPresenter.new(domain, **presenter_args)
+    render status: :ok, json: Presenters::V3::DomainSharedOrgsPresenter.new(domain, **presenter_args(domains: [domain]))
   end
 
   def delete_shared_org
@@ -251,14 +251,10 @@ class DomainsController < ApplicationController
     service_unavailable!('Communicating with the Routing API failed because UAA is currently unavailable. Please try again later.')
   end
 
-  def presenter_args(paginated_result: nil)
+  def presenter_args(domains:)
     return { all_orgs_visible: true } if permission_queryer.can_read_globally?
 
-    # all readable org guids
-    return { visible_org_guids_for_shared_orgs: permission_queryer.readable_org_guids.to_set } if paginated_result.nil?
-
-    # only readable org guids relevant to the current page
-    shared_org_ids = paginated_result.records.flat_map { |domain| domain.shared_organizations.map(&:id) }.uniq
+    shared_org_ids = domains.flat_map { |domain| domain.shared_organizations.map(&:id) }.uniq
     return { visible_org_guids_for_shared_orgs: Set.new } if shared_org_ids.empty?
 
     { visible_org_guids_for_shared_orgs: permission_queryer.readable_org_guids_query.where(id: shared_org_ids).select_map(:guid).to_set }
