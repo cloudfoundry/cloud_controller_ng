@@ -905,6 +905,7 @@ module VCAP::CloudController
       let(:space) { create(:space) }
       let(:org) { space.organization }
       let(:api_call) { ->(user_headers) { get "/v3/organizations/#{org.guid}/domains/default", nil, user_headers } }
+      let(:readable_org_guids_query) { /SELECT .guid. FROM .organizations. WHERE/i }
 
       context 'when the user is not logged in' do
         it 'returns 401 for Unauthenticated requests' do
@@ -985,6 +986,26 @@ module VCAP::CloudController
             }
           end
 
+          context 'when resolving shared organization visibility' do
+            before do
+              org.add_manager(user)
+            end
+
+            it 'skips the visibility query when the default domain has not been shared' do
+              org.remove_private_domain(shared_private_domain)
+
+              expect { api_call.call(user_header) }.to have_queried_db_times(readable_org_guids_query, 0)
+
+              expect(last_response.status).to eq(200)
+            end
+
+            it 'restricts the visibility query to the default domain shared organizations' do
+              domain_visibility_query = /SELECT .guid. FROM .organizations. WHERE.*AND \(.id. IN \(#{org.id}\)\)/i
+
+              expect { api_call.call(user_header) }.to have_queried_db_times(domain_visibility_query, 1)
+            end
+          end
+
           it_behaves_like 'permissions for single object endpoint', ALL_PERMISSIONS
         end
 
@@ -1017,6 +1038,14 @@ module VCAP::CloudController
                 route_reservations: { href: %r{#{Regexp.escape(link_prefix)}/v3/domains/#{UUID_REGEX}/route_reservations} }
               }
             }
+          end
+
+          it 'skips the visibility query when the default domain is public' do
+            org.add_user(user)
+
+            expect { api_call.call(user_header) }.to have_queried_db_times(readable_org_guids_query, 0)
+
+            expect(last_response.status).to eq(200)
           end
 
           it_behaves_like 'permissions for single object endpoint', ALL_PERMISSIONS

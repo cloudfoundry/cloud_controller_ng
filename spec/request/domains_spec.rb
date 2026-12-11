@@ -1584,6 +1584,18 @@ RSpec.describe 'Domains Request' do
       end
     end
 
+    it 'restricts the visibility query to the shared organizations after sharing' do
+      shared_org = create(:organization)
+      org.add_manager(user)
+      shared_org.add_manager(user)
+      private_domain
+      domain_visibility_query = /SELECT .guid. FROM .organizations. WHERE.*AND \(.id. IN \(#{shared_org.id}\)\)/i
+
+      expect do
+        post "/v3/domains/#{private_domain.guid}/relationships/shared_organizations", { data: [{ guid: shared_org.guid }] }.to_json, headers_for(user)
+      end.to have_queried_db_times(domain_visibility_query, 1)
+    end
+
     describe 'when the user does not have read permissions for the domain' do
       let(:org1) { create(:organization, guid: 'org1') }
       let(:org2) { create(:organization, guid: 'org2') }
@@ -1961,6 +1973,8 @@ RSpec.describe 'Domains Request' do
   end
 
   describe 'GET /v3/domains/:guid' do
+    let(:readable_org_guids_query) { /SELECT .guid. FROM .organizations. WHERE/i }
+
     context 'when the domain does not exist' do
       let(:user_header) { headers_for(user) }
 
@@ -2010,6 +2024,14 @@ RSpec.describe 'Domains Request' do
             response_object: shared_domain_json }.freeze
         )
         h
+      end
+
+      it 'skips the visibility query for a shared domain' do
+        shared_domain
+
+        expect { api_call.call(headers_for(user)) }.to have_queried_db_times(readable_org_guids_query, 0)
+
+        expect(last_response.status).to eq(200)
       end
 
       it_behaves_like 'permissions for single object endpoint', ALL_PERMISSIONS
@@ -2066,6 +2088,15 @@ RSpec.describe 'Domains Request' do
         end
 
         let(:api_call) { ->(user_headers) { get "/v3/domains/#{private_domain.guid}", nil, user_headers } }
+
+        it 'skips the visibility query when the domain has not been shared' do
+          org.add_manager(user)
+          private_domain
+
+          expect { api_call.call(headers_for(user)) }.to have_queried_db_times(readable_org_guids_query, 0)
+
+          expect(last_response.status).to eq(200)
+        end
 
         it_behaves_like 'permissions for single object endpoint', ALL_PERMISSIONS
       end
@@ -2127,6 +2158,12 @@ RSpec.describe 'Domains Request' do
               { code: 200,
                 response_object: private_domain_json }.freeze
             )
+          end
+
+          it 'restricts the visibility query to the domain shared organizations' do
+            domain_visibility_query = /SELECT .guid. FROM .organizations. WHERE.*AND \(.id. IN \(#{non_visible_org.id}, #{user_visible_org.id}\)\)/i
+
+            expect { api_call.call(headers_for(user)) }.to have_queried_db_times(domain_visibility_query, 1)
           end
 
           it_behaves_like 'permissions for single object endpoint', LOCAL_ROLES

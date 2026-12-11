@@ -159,7 +159,7 @@ class OrganizationsV3Controller < ApplicationController
       paginated_result: paginated_result,
       path: "/v3/organizations/#{org.guid}/domains",
       message: message,
-      extra_presenter_args: presenter_args(paginated_result:)
+      extra_presenter_args: presenter_args(domains: paginated_result.records)
     )
   end
 
@@ -171,7 +171,7 @@ class OrganizationsV3Controller < ApplicationController
     domain_not_found! unless domain
     domain_not_found! if domain.private? && Organization.where(id: org.id).where(id: permission_queryer.readable_org_ids_for_domains_query).empty?
 
-    render status: :ok, json: Presenters::V3::DomainPresenter.new(domain, **presenter_args)
+    render status: :ok, json: Presenters::V3::DomainPresenter.new(domain, **presenter_args(domains: [domain]))
   end
 
   def list_members
@@ -271,14 +271,10 @@ class OrganizationsV3Controller < ApplicationController
     dataset
   end
 
-  def presenter_args(paginated_result: nil)
+  def presenter_args(domains:)
     return { all_orgs_visible: true } if permission_queryer.can_read_globally?
 
-    # all readable org guids
-    return { visible_org_guids_for_shared_orgs: permission_queryer.readable_org_guids.to_set } if paginated_result.nil?
-
-    # only readable org guids relevant to the current page
-    shared_org_ids = paginated_result.records.flat_map { |domain| domain.shared_organizations.map(&:id) }.uniq
+    shared_org_ids = domains.flat_map { |domain| domain.shared_organizations.map(&:id) }.uniq
     return { visible_org_guids_for_shared_orgs: Set.new } if shared_org_ids.empty?
 
     { visible_org_guids_for_shared_orgs: permission_queryer.readable_org_guids_query.where(id: shared_org_ids).select_map(:guid).to_set }
