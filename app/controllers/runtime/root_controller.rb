@@ -57,8 +57,6 @@ module VCAP::CloudController
         }
       }
 
-      response[:links].merge!(cloud_controller_v2(api_url_builder)) if config.get(:temporary_enable_v2)
-
       response[:links].merge!(custom_links(config.get(:custom_root_links))) if config.get(:custom_root_links)
 
       [200, Oj.dump(response, mode: :compat)]
@@ -98,18 +96,6 @@ module VCAP::CloudController
       return if config.get(:log_stream, :url).blank?
 
       { href: config.get(:log_stream, :url) }
-    end
-
-    def cloud_controller_v2(api_url_builder)
-      {
-        cloud_controller_v2:
-          {
-            href: api_url_builder.build_url(path: '/v2'),
-            meta: {
-              version: VCAP::CloudController::Constants::API_VERSION
-            }
-          }
-      }
     end
 
     def custom_links(links)

@@ -7,7 +7,7 @@ module VCAP::CloudController
       info = {
         name: @config.get(:info, :name),
         build: @config.get(:info, :build),
-        support: @config.get(:info, :support_address),
+        support: 'CF API v2 is disabled',
         version: @config.get(:info, :version),
         description: @config.get(:info, :description),
         authorization_endpoint: @config.get(:login, :url),
@@ -18,7 +18,7 @@ module VCAP::CloudController
         app_ssh_host_key_fingerprint: @config.get(:info, :app_ssh_host_key_fingerprint),
         app_ssh_oauth_client: @config.get(:info, :app_ssh_oauth_client),
         doppler_logging_endpoint: @config.get(:doppler, :url),
-        api_version: VCAP::CloudController::Constants::API_VERSION,
+        api_version: '',
         osbapi_version: VCAP::CloudController::Constants::OSBAPI_VERSION
       }
 
@@ -27,11 +27,6 @@ module VCAP::CloudController
       info[:custom] = @config.get(:info, :custom) if @config.get(:info, :custom)
 
       info[:user] = user.guid if user
-
-      unless @config.get(:temporary_enable_v2)
-        info[:support] = 'CF API v2 is disabled'
-        info[:api_version] = ''
-      end
 
       Oj.dump(info, mode: :compat)
     end
