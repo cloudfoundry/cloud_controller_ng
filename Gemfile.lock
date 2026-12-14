@@ -72,7 +72,7 @@ GEM
       benchmark
       logger
     diff-lcs (1.6.2)
-    digest-xxhash (0.2.9)
+    digest-xxhash (0.2.10)
     drb (2.3.0)
     erb (6.0.7)
     erubi (1.13.1)
