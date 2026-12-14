@@ -9,6 +9,7 @@ module VCAP::CloudController
         {
           external_port: Integer,
           external_domain: String,
+          optional(:trusted_client_ip_header) => enum(String, NilClass),
           temporary_disable_deployments: bool,
           optional(:temporary_disable_v2_staging) => bool,
           tls_port: Integer,

@@ -11,6 +11,9 @@ readiness_port:
 
 external_protocol: http
 external_domain: api2.127.0.0.1.nip.io
+# Set to a literal HTTP header name, not a Rack env key; the ingress must overwrite it and not be bypassable.
+# Unset/invalid values fall back to Rack IP resolution; uncontrolled upstream proxies can spoof it.
+trusted_client_ip_header: null
 temporary_disable_deployments: false
 deployment_updater:
   update_frequency_in_seconds: 30

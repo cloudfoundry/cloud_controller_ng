@@ -1,8 +1,11 @@
 require 'ipaddr'
+require 'mixins/client_ip'
 
 module VCAP::CloudController
   module Logs
     class RequestLogs
+      include CloudFoundry::Middleware::ClientIp
+
       def initialize(logger)
         @incomplete_requests = {}
         @logger = logger
@@ -17,7 +20,7 @@ module VCAP::CloudController
                   method: request.request_method,
                   path: request.filtered_path,
                   user: env['cf.user_guid'],
-                  ip: anonymize_ip(request.ip),
+                  ip: anonymize_ip(client_ip(request)),
                   request_id: request_id,
                   at: Time.now.utc),
           { request_method: request.request_method,
@@ -52,7 +55,7 @@ module VCAP::CloudController
                     method: request.request_method,
                     path: request.filtered_path,
                     user: env['cf.user_guid'],
-                    ip: anonymize_ip(request.ip),
+                    ip: anonymize_ip(client_ip(request)),
                     request_id: request_id),
             { request_method: request.request_method,
               request_fullpath: request.filtered_path }
@@ -73,7 +76,7 @@ module VCAP::CloudController
         rescue StandardError
           nil
         end
-        if VCAP::CloudController::Config.config.get(:logging, :anonymize_ips) && ip.nil?.!
+        if VCAP::CloudController::Config.config&.get(:logging, :anonymize_ips) && ip.nil?.!
           if ip.ipv4?
             ip.to_string.split('.')[0...-1].join('.') + '.0'
           else

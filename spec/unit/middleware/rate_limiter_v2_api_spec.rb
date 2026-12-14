@@ -36,6 +36,7 @@ module CloudFoundry
       let(:frozen_epoch) { frozen_time.to_i }
 
       before do
+        TestConfig.override(trusted_client_ip_header: 'X-Cf-True-Client-Ip')
         middleware.instance_variable_set('@expiring_request_counter', expiring_request_counter)
         allow(expiring_request_counter).to receive(:increment).and_return([1, expires_in])
         Timecop.freeze frozen_time
@@ -117,20 +118,13 @@ module CloudFoundry
           end
         end
 
-        describe 'when the user has a "HTTP_X_FORWARDED_FOR" header from proxy' do
-          let(:forwarded_ip) { 'forwarded_ip' }
-          let(:forwarded_ip_2) { 'forwarded_ip_2' }
-          let(:headers) { ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => forwarded_ip }) }
-          let(:headers_2) { ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => forwarded_ip_2 }) }
-          let(:fake_request) { instance_double(ActionDispatch::Request, headers: headers, ip: 'proxy-ip', fullpath: '/v2/some/path') }
-          let(:fake_request_2) { instance_double(ActionDispatch::Request, headers: headers_2, ip: 'proxy-ip', fullpath: '/v2/some/path') }
+        describe 'when the user has the configured trusted IP header' do
+          let(:forwarded_ip) { '203.0.113.42' }
+          let(:forwarded_ip_2) { '203.0.113.43' }
+          let(:fake_request) { instance_double(ActionDispatch::Request, get_header: forwarded_ip, ip: 'proxy-ip', fullpath: '/v2/some/path') }
+          let(:fake_request_2) { instance_double(ActionDispatch::Request, get_header: forwarded_ip_2, ip: 'proxy-ip', fullpath: '/v2/some/path') }
 
-          before do
-            allow(fake_request).to receive(:fetch_header).with('HTTP_X_FORWARDED_FOR').and_return(forwarded_ip)
-            allow(fake_request_2).to receive(:fetch_header).with('HTTP_X_FORWARDED_FOR').and_return(forwarded_ip_2)
-          end
-
-          it 'identifies them by the "HTTP_X_FORWARDED_FOR" header' do
+          it 'identifies them by the trusted IP header' do
             allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
             expect(expiring_request_counter).to receive(:increment).with(forwarded_ip, interval, logger).and_return([1, expires_in])
             _, response_headers, = middleware.call(unauthenticated_env)
@@ -145,14 +139,13 @@ module CloudFoundry
           end
         end
 
-        describe 'when there is no "HTTP_X_FORWARDED_FOR" header' do
-          let(:headers) { ActionDispatch::Http::Headers.from_hash({ 'X_HEADER' => 'nope' }) }
-          let(:ip) { 'some-ip' }
-          let(:ip_2) { 'some-ip-2' }
-          let(:fake_request) { instance_double(ActionDispatch::Request, headers: headers, ip: ip, fullpath: '/v2/some/path') }
-          let(:fake_request_2) { instance_double(ActionDispatch::Request, headers: headers, ip: ip_2, fullpath: '/v2/some/path') }
+        describe 'when there is no trusted IP header' do
+          let(:ip) { '203.0.113.43' }
+          let(:ip_2) { '203.0.113.44' }
+          let(:fake_request) { instance_double(ActionDispatch::Request, get_header: nil, ip: ip, fullpath: '/v2/some/path') }
+          let(:fake_request_2) { instance_double(ActionDispatch::Request, get_header: nil, ip: ip_2, fullpath: '/v2/some/path') }
 
-          it 'identifies them by the request ip' do
+          it 'identifies them by the Rack-resolved client IP' do
             allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
             expect(expiring_request_counter).to receive(:increment).with(ip, interval, logger).and_return([1, expires_in])
             _, response_headers, = middleware.call(unauthenticated_env)
@@ -228,12 +221,11 @@ module CloudFoundry
           end
 
           context 'when the user is hitting a path containing, but NOT starting with "/internal"' do
-            let(:headers) { ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => 'forwarded_ip' }) }
-            let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/v2/pants/internal/1234', headers: headers) }
+            let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/v2/pants/internal/1234', get_header: '203.0.113.42') }
 
             it 'rate limits them' do
               allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
-              expect(expiring_request_counter).to receive(:increment).with('forwarded_ip', interval, logger).and_return([0, expires_in])
+              expect(expiring_request_counter).to receive(:increment).with('203.0.113.42', interval, logger).and_return([0, expires_in])
               _, response_headers, = middleware.call(unauthenticated_env)
               expect(response_headers['X-RateLimit-Limit-V2-API']).not_to be_nil
               expect(response_headers['X-RateLimit-Remaining-V2-API']).not_to be_nil

@@ -11,38 +11,28 @@ module CloudFoundry
       describe '#get_user_id' do
         context 'when cf.user_guid is present' do
           it 'returns the user guid' do
-            env = { 'cf.user_guid' => 'some-user-guid', 'PATH_INFO' => '/v3/apps' }
+            env = { 'cf.user_guid' => 'some-user-guid', 'PATH_INFO' => '/v3/apps', 'HTTP_X_CF_TRUE_CLIENT_IP' => '203.0.113.42' }
             expect(implementor.get_user_id(env)).to eq('some-user-guid')
           end
         end
 
         context 'when cf.user_guid is absent' do
-          context 'when X-Forwarded-For is present' do
-            let(:env) { { 'PATH_INFO' => '/v3/apps', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4' } }
-            let(:request_double) do
-              headers = ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => '1.2.3.4' })
-              instance_double(ActionDispatch::Request, headers: headers, ip: '10.0.0.1')
-            end
-
-            before { allow(ActionDispatch::Request).to receive(:new).with(env).and_return(request_double) }
-
-            it 'returns the X-Forwarded-For IP' do
-              expect(implementor.get_user_id(env)).to eq('1.2.3.4')
-            end
+          let(:env) do
+            { 'PATH_INFO' => '/v3/apps', 'REMOTE_ADDR' => '10.0.0.1',
+              'HTTP_X_CF_TRUE_CLIENT_IP' => '203.0.113.42', 'HTTP_X_FORWARDED_FOR' => '198.51.100.7, 203.0.113.43, 10.0.0.2',
+              'HTTP_FORWARDED' => 'for=198.51.100.8' }
           end
 
-          context 'when X-Forwarded-For is absent' do
-            let(:env) { { 'PATH_INFO' => '/v3/apps', 'REMOTE_ADDR' => '10.0.0.1' } }
-            let(:request_double) do
-              headers = ActionDispatch::Http::Headers.from_hash({})
-              instance_double(ActionDispatch::Request, headers: headers, ip: '10.0.0.1')
-            end
+          before { TestConfig.override(trusted_client_ip_header: 'X-Cf-True-Client-Ip') }
 
-            before { allow(ActionDispatch::Request).to receive(:new).with(env).and_return(request_double) }
+          it 'returns the trusted client IP' do
+            expect(implementor.get_user_id(env)).to eq('203.0.113.42')
+          end
 
-            it 'falls back to request.ip' do
-              expect(implementor.get_user_id(env)).to eq('10.0.0.1')
-            end
+          it 'falls back to Rack IP resolution rather than first-XFF' do
+            env.delete('HTTP_X_CF_TRUE_CLIENT_IP')
+
+            expect(implementor.get_user_id(env)).to eq('203.0.113.43')
           end
         end
       end
