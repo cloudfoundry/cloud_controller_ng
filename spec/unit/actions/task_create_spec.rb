@@ -296,6 +296,15 @@ module VCAP::CloudController
       describe 'process templates' do
         let(:process) { create(:process_model, app: app, command: 'start') }
 
+        it 'looks up the template process within the app' do
+          message = TaskCreateMessage.new(name: name, template: { process: { guid: process.guid } })
+          allow(ProcessModel).to receive(:find).and_call_original
+
+          task_create_action.create(app, message, user_audit_info)
+
+          expect(ProcessModel).to have_received(:find).with(guid: process.guid, app_guid: app.guid)
+        end
+
         describe 'users' do
           context 'when there is a template and no user provided' do
             let(:process) { create(:process_model, app: app, user: 'ContainerUser') }
