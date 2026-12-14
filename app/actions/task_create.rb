@@ -20,7 +20,7 @@ module VCAP::CloudController
       TaskModel.db.transaction do
         app.lock!
 
-        template_process = process_from_template(message)
+        template_process = process_from_template(app, message)
         task = TaskModel.create(
           name: use_requested_name_or_generate_name(message),
           app: app,
@@ -56,10 +56,10 @@ module VCAP::CloudController
 
     attr_reader :config
 
-    def process_from_template(message)
+    def process_from_template(app, message)
       return unless message.template_requested?
 
-      process = ProcessModel.find(guid: message.template_process_guid)
+      process = ProcessModel.find(guid: message.template_process_guid, app_guid: app.guid)
       raise CloudController::Errors::ApiError.new_from_details('ProcessNotFound', message.template_process_guid) unless process
 
       process
