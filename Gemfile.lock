@@ -420,7 +420,7 @@ GEM
       sequel (>= 5.0, < 6.0)
     thor (1.5.0)
     tilt (2.10.0)
-    timecop (0.9.11)
+    timecop (0.9.12)
     tsort (0.2.0)
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
