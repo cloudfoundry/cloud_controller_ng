@@ -413,6 +413,18 @@ RSpec.describe 'Routes Request' do
           expect(parsed_response['resources'].pluck('guid')).to contain_exactly(route_in_org.guid, route_in_other_org.guid)
           expect(parsed_response['included']['organizations'].pluck('guid')).to contain_exactly(org.guid)
         end
+
+        it 'returns the route without its private domain' do
+          private_domain = create(:private_domain, owning_organization: other_space.organization)
+          route_on_private_domain = create(:route, space: other_space, domain: private_domain)
+          route_on_private_domain.add_shared_space(space)
+
+          get '/v3/routes?include=domain', nil, user_header
+          expect(last_response).to have_status_code(200)
+          expect(parsed_response['resources'].pluck('guid')).to include(route_on_private_domain.guid)
+          expect(parsed_response['included']['domains'].pluck('guid')).to include(domain.guid)
+          expect(parsed_response['included']['domains'].pluck('guid')).not_to include(private_domain.guid)
+        end
       end
     end
 
