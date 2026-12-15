@@ -10,6 +10,10 @@ module VCAP::CloudController
     let(:route1) { create(:route, space: space, domain: domain) }
     let(:route2) { create(:route, space: space, domain: domain) }
 
+    before do
+      set_current_user_as_role(role: 'space_developer', org: space.organization, space: space)
+    end
+
     it 'decorates the given hash with route_policies from routes' do
       route_policy1 = create(:route_policy, route: route1, source_type: 'app', source_guid: 'app-guid-1')
       route_policy2 = create(:route_policy, route: route2, source_type: 'app', source_guid: 'app-guid-2')
@@ -34,6 +38,17 @@ module VCAP::CloudController
     it 'returns an empty array when routes have no policies' do
       hash = subject.decorate({}, [route1])
       expect(hash[:included][:route_policies]).to eq([])
+    end
+
+    it 'includes policies for the supplied routes in readable spaces' do
+      route_policy1 = create(:route_policy, route: route1)
+      create(:route_policy, route: route2)
+      other_route = create(:route, domain: domain)
+      create(:route_policy, route: other_route)
+
+      hash = subject.decorate({}, [route1, other_route])
+
+      expect(hash[:included][:route_policies].pluck(:guid)).to contain_exactly(route_policy1.guid)
     end
 
     it 'includes multiple policies for the same route' do

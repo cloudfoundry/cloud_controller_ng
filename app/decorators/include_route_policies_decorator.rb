@@ -8,6 +8,13 @@ module VCAP::CloudController
       def decorate(hash, routes)
         hash[:included] ||= {}
         route_ids = routes.map(&:id).uniq
+        permission_queryer = Permissions.new(SecurityContext.current_user)
+
+        unless permission_queryer.can_read_globally?
+          readable_space_ids = permission_queryer.readable_route_policies_spaces_query.select(:id)
+          route_ids = Route.where(id: route_ids, space_id: readable_space_ids).select(:id)
+        end
+
         route_policies = RoutePolicy.where(route_id: route_ids).
                          order(:created_at, :guid).
                          eager(Presenters::V3::RoutePolicyPresenter.associated_resources).all
