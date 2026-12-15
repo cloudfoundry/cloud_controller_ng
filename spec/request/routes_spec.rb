@@ -399,6 +399,21 @@ RSpec.describe 'Routes Request' do
           expect(parsed_response['included']['route_policies'][0]['source']).to eq('cf:app:some-app-guid')
         end
       end
+
+      context 'when a route is shared from an org the user cannot read' do
+        let(:user_header) { set_user_with_header_as_role(user: user, role: 'space_developer', org: org, space: space) }
+
+        before do
+          route_in_other_org.add_shared_space(space)
+        end
+
+        it 'returns the route without its organization' do
+          get '/v3/routes?include=space.organization', nil, user_header
+          expect(last_response).to have_status_code(200)
+          expect(parsed_response['resources'].pluck('guid')).to contain_exactly(route_in_org.guid, route_in_other_org.guid)
+          expect(parsed_response['included']['organizations'].pluck('guid')).to contain_exactly(org.guid)
+        end
+      end
     end
 
     describe 'filters' do
