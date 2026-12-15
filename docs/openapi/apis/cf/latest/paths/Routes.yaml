@@ -87,7 +87,7 @@
               - space.organization
               - space
               - route_policies
-        description: Optionally include a list of unique related resources in the response. Valid values are `domain`, `space.organization`, `space`, `route_policies`
+        description: Optionally include a list of unique related resources in the response. Valid values are `domain`, `space.organization`, `space`, `route_policies`. Related resources that the user cannot read are left out
     responses:
       '200':
         $ref: ../components/responses/RouteListResponse.yaml
@@ -158,7 +158,7 @@
               - space.organization
               - space
               - route_policies
-        description: Optionally include additional related resources in the response. Valid values are `domain`, `space.organization`, `space`, `route_policies`
+        description: Optionally include additional related resources in the response. Valid values are `domain`, `space.organization`, `space`, `route_policies`. Related resources that the user cannot read are left out
     responses:
       '200':
         description: Successfully retrieved route
@@ -468,6 +468,18 @@
           items:
             type: string
         description: Comma-delimited list of service instance guids to filter by
+      - name: include
+        in: query
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+              - domain
+              - space.organization
+              - space
+              - route_policies
+        description: Optionally include a list of unique related resources in the response. Valid values are `domain`, `space.organization`, `space`, `route_policies`. Related resources that the user cannot read are left out
     responses:
       '200':
         description: OK

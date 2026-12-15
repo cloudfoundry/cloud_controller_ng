@@ -43,18 +43,12 @@ class RoutesController < ApplicationController
                 )
               end
 
-    decorators = []
-    decorators << IncludeRouteDomainDecorator if IncludeRouteDomainDecorator.match?(message.include)
-    decorators << IncludeSpaceDecorator if IncludeSpaceDecorator.match?(message.include)
-    decorators << IncludeOrganizationDecorator if IncludeOrganizationDecorator.match?(message.include)
-    decorators << IncludeRoutePoliciesDecorator if IncludeRoutePoliciesDecorator.match?(message.include)
-
     render status: :ok, json: Presenters::V3::PaginatedListPresenter.new(
       presenter: Presenters::V3::RoutePresenter,
       paginated_result: SequelPaginator.new.get_page(dataset, message.try(:pagination_options)),
       path: '/v3/routes',
       message: message,
-      decorators: decorators
+      decorators: include_decorators(message)
     )
   end
 
@@ -62,15 +56,9 @@ class RoutesController < ApplicationController
     message = RouteShowMessage.from_params(query_params.merge(guid: hashed_params[:guid]))
     unprocessable!(message.errors.full_messages) unless message.valid?
 
-    decorators = []
-    decorators << IncludeRouteDomainDecorator if IncludeRouteDomainDecorator.match?(message.include)
-    decorators << IncludeSpaceDecorator if IncludeSpaceDecorator.match?(message.include)
-    decorators << IncludeOrganizationDecorator if IncludeOrganizationDecorator.match?(message.include)
-    decorators << IncludeRoutePoliciesDecorator if IncludeRoutePoliciesDecorator.match?(message.include)
-
     render status: :ok, json: Presenters::V3::RoutePresenter.new(
       route,
-      decorators:
+      decorators: include_decorators(message)
     )
   end
 
@@ -322,11 +310,21 @@ class RoutesController < ApplicationController
       presenter: Presenters::V3::RoutePresenter,
       paginated_result: SequelPaginator.new.get_page(dataset, message.try(:pagination_options)),
       path: "/v3/apps/#{app.guid}/routes",
-      message: message
+      message: message,
+      decorators: include_decorators(message)
     )
   end
 
   private
+
+  def include_decorators(message)
+    decorators = []
+    decorators << IncludeRouteDomainDecorator if IncludeRouteDomainDecorator.match?(message.include)
+    decorators << IncludeSpaceDecorator if IncludeSpaceDecorator.match?(message.include)
+    decorators << IncludeOrganizationDecorator if IncludeOrganizationDecorator.match?(message.include)
+    decorators << IncludeRoutePoliciesDecorator if IncludeRoutePoliciesDecorator.match?(message.include)
+    decorators
+  end
 
   def route_not_found!
     resource_not_found!(:route)

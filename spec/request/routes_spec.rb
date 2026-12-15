@@ -3791,6 +3791,115 @@ RSpec.describe 'Routes Request' do
       end
     end
 
+    describe 'includes' do
+      let(:included) { parsed_response['included'].transform_values { |resources| resources.pluck('guid') } }
+
+      it 'includes the domains for the routes' do
+        get "/v3/apps/#{app_model.guid}/routes?include=domain", nil, admin_header
+        expect(last_response).to have_status_code(200)
+        expect(included).to match('domains' => contain_exactly(route1.domain.guid, route2.domain.guid))
+      end
+
+      it 'includes the unique spaces for the routes' do
+        get "/v3/apps/#{app_model.guid}/routes?include=space", nil, admin_header
+        expect(last_response).to have_status_code(200)
+        expect(parsed_response['included']).to match_json_response('spaces' => [space_json_generator.call(space)])
+      end
+
+      it 'includes the unique spaces and organizations for the routes' do
+        get "/v3/apps/#{app_model.guid}/routes?include=space.organization", nil, admin_header
+        expect(last_response).to have_status_code(200)
+        expect(parsed_response['included']).to match_json_response(
+          'spaces' => [space_json_generator.call(space)],
+          'organizations' => [org_json_generator.call(org)]
+        )
+      end
+
+      it 'includes the route policies for the routes' do
+        route_policy = create(:route_policy, route: route1)
+        create(:route_policy, route: route3)
+
+        get "/v3/apps/#{app_model.guid}/routes?include=route_policies", nil, admin_header
+        expect(last_response).to have_status_code(200)
+        expect(included).to eq('route_policies' => [route_policy.guid])
+      end
+
+      it 'includes all requested resources' do
+        route_policy = create(:route_policy, route: route1)
+
+        get "/v3/apps/#{app_model.guid}/routes?include=domain,space,space.organization,route_policies", nil, admin_header
+        expect(last_response).to have_status_code(200)
+        expect(included).to match(
+          'domains' => contain_exactly(route1.domain.guid, route2.domain.guid),
+          'spaces' => [space.guid],
+          'organizations' => [org.guid],
+          'route_policies' => [route_policy.guid]
+        )
+      end
+
+      it 'includes only the resources for the routes on the requested page' do
+        route_policy1 = create(:route_policy, route: route1)
+        route_policy2 = create(:route_policy, route: route2)
+
+        get "/v3/apps/#{app_model.guid}/routes?include=domain,route_policies&per_page=1", nil, admin_header
+        expect(last_response).to have_status_code(200)
+        expect(parsed_response['resources'].pluck('guid')).to eq([route1.guid])
+        expect(included).to eq('domains' => [route1.domain.guid], 'route_policies' => [route_policy1.guid])
+
+        next_page = URI(parsed_response['pagination']['next']['href'])
+        expect(next_page.path).to eq("/v3/apps/#{app_model.guid}/routes")
+
+        get next_page.request_uri, nil, admin_header
+        expect(last_response).to have_status_code(200)
+        expect(parsed_response['resources'].pluck('guid')).to eq([route2.guid])
+        expect(parsed_response['included']['domains'].pluck('guid')).to eq([route2.domain.guid])
+        expect(parsed_response['included']['route_policies'].pluck('guid')).to eq([route_policy2.guid])
+      end
+
+      context 'when a route is shared from another org' do
+        let(:other_space) { create(:space) }
+        let(:other_domain) { create(:private_domain, owning_organization: other_space.organization) }
+        let(:shared_route) { create(:route, space: other_space, domain: other_domain) }
+        let!(:route_policy) { create(:route_policy, route: route1) }
+        let!(:shared_route_policy) { create(:route_policy, route: shared_route) }
+        let(:api_call) do
+          ->(user_headers) { get "/v3/apps/#{app_model.guid}/routes?include=domain,space,space.organization,route_policies", nil, user_headers }
+        end
+
+        before do
+          shared_route.add_shared_space(space)
+          create(:route_mapping_model, app: app_model, route: shared_route, process_type: 'web')
+        end
+
+        %w[space_developer space_manager space_auditor space_supporter org_manager].each do |role|
+          it "returns the route without the related resources that a #{role} of the app cannot read" do
+            api_call.call(set_user_with_header_as_role(user: user, role: role, org: org, space: space))
+            expect(last_response).to have_status_code(200)
+            expect(parsed_response['resources'].pluck('guid')).to contain_exactly(route1.guid, route2.guid, shared_route.guid)
+            expect(included).to match(
+              'domains' => contain_exactly(route1.domain.guid, route2.domain.guid),
+              'spaces' => [space.guid],
+              'organizations' => [org.guid],
+              'route_policies' => [route_policy.guid]
+            )
+          end
+        end
+
+        it 'includes the related resources for a user who can also read the space that owns the route' do
+          set_user_with_header_as_role(user: user, role: 'space_auditor', org: other_space.organization, space: other_space)
+
+          api_call.call(set_user_with_header_as_role(user: user, role: 'space_developer', org: org, space: space))
+          expect(last_response).to have_status_code(200)
+          expect(included).to match(
+            'domains' => contain_exactly(route1.domain.guid, route2.domain.guid, other_domain.guid),
+            'spaces' => contain_exactly(space.guid, other_space.guid),
+            'organizations' => contain_exactly(org.guid, other_space.organization.guid),
+            'route_policies' => contain_exactly(route_policy.guid, shared_route_policy.guid)
+          )
+        end
+      end
+    end
+
     describe 'eager loading' do
       it 'eager loads associated resources that the presenter specifies' do
         expect(VCAP::CloudController::RouteFetcher).to receive(:fetch).with(
