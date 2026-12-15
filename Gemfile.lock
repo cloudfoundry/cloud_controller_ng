@@ -64,7 +64,7 @@ GEM
       bigdecimal
       rexml
     crass (1.0.9)
-    debug (1.11.1)
+    debug (1.11.2)
       irb (~> 1.10)
       reline (>= 0.3.8)
     delayed_job (4.2.0)
@@ -262,8 +262,8 @@ GEM
     redis-client (0.31.0)
       connection_pool
     regexp_parser (2.13.4)
-    reline (0.7.0)
-      io-console (~> 0.5)
+    reline (0.8.0)
+      io-console (~> 0.9)
     reverse_markdown (3.1.0)
       nokogiri
     rexml (3.4.7)
