@@ -37,7 +37,7 @@ gem 'actionview', '~> 8.1.4'
 gem 'activemodel', '~> 8.1.4'
 gem 'railties', '~> 8.1.4'
 
-gem 'cf-uaa-lib', '~> 4.0.11'
+gem 'cf-uaa-lib', '~> 4.0.12'
 
 group :db do
   gem 'mysql2', '~> 0.5.7'

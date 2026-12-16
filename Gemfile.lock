@@ -44,7 +44,7 @@ GEM
     builder (3.3.0)
     byebug (13.0.0)
       reline (>= 0.6.0)
-    cf-uaa-lib (4.0.11)
+    cf-uaa-lib (4.0.12)
       addressable (~> 2.8, >= 2.8.0)
       base64
       httpclient (~> 2.8, >= 2.8.2.4)
@@ -452,7 +452,7 @@ DEPENDENCIES
   addressable
   bootsnap
   byebug
-  cf-uaa-lib (~> 4.0.11)
+  cf-uaa-lib (~> 4.0.12)
   cgi
   clockwork
   concurrent-ruby
