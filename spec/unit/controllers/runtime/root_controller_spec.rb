@@ -12,30 +12,10 @@ module VCAP::CloudController
         expect(hash['links']['self']['href']).to eq(expected_uri)
       end
 
-      it 'returns a cloud controller v2 link with metadata' do
+      it 'returns no cloud controller v2 link' do
         get '/'
         hash = Oj.load(last_response.body)
-        expected_uri = "#{link_prefix}/v2"
-        expect(hash['links']['cloud_controller_v2']).to eq(
-          {
-            'href' => expected_uri,
-            'meta' => {
-              'version' => VCAP::CloudController::Constants::API_VERSION
-            }
-          }
-        )
-      end
-
-      context 'temporary_enable_v2 is false' do
-        before do
-          TestConfig.override(temporary_enable_v2: false)
-        end
-
-        it 'returns no cloud controller v2 link with metadata' do
-          get '/'
-          hash = Oj.load(last_response.body)
-          expect(hash['links']['cloud_controller_v2']).to be_nil
-        end
+        expect(hash['links']).not_to have_key('cloud_controller_v2')
       end
 
       it 'returns a cloud controller v3 link with metadata' do

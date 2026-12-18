@@ -7,7 +7,6 @@ NUM_REQUESTS_PER_USER = 1000
 logger = Logger.new($stderr)
 
 rate_limiter = CloudFoundry::Middleware::RateLimiter::EXPIRING_REQUEST_COUNTER
-rate_limiter_v2 = CloudFoundry::Middleware::RateLimiterV2API::EXPIRING_REQUEST_COUNTER
 service_broker_rate_limiter = CloudFoundry::Middleware::ServiceBrokerRateLimiter::CONCURRENT_REQUEST_COUNTER
 reset_interval_in_minutes = 60
 max_concurrent_requests = 10
@@ -24,7 +23,6 @@ result = Benchmark.measure do
   NUM_REQUESTS_PER_USER.times do |i|
     user_guids.each do |user_guid|
       rate_limiter.increment(user_guid, reset_interval_in_minutes, logger)
-      rate_limiter_v2.increment(user_guid, reset_interval_in_minutes, logger)
       service_broker_rate_limiter.try_increment?(user_guid, max_concurrent_requests, logger)
       service_broker_rate_limiter.decrement(user_guid, logger)
     end
@@ -35,7 +33,7 @@ result = Benchmark.measure do
 end
 logger.info('    ... done.')
 
-num_rate_limit_events = 4 * NUM_USERS * NUM_REQUESTS_PER_USER
+num_rate_limit_events = 3 * NUM_USERS * NUM_REQUESTS_PER_USER
 logger.info('Results:')
 logger.info("    User CPU time     =  #{sprintf('%.1f', result.utime)}s  (per rate limit event: #{sprintf('%.3f', result.utime / num_rate_limit_events * 1000)}ms)")
 logger.info("    System CPU time   =  #{sprintf('%.1f', result.stime)}s  (per rate limit event: #{sprintf('%.3f', result.stime / num_rate_limit_events * 1000)}ms)")

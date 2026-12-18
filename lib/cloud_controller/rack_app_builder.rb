@@ -6,7 +6,6 @@ require 'cef_logs'
 require 'security_context_setter'
 require 'rate_limiter'
 require 'service_broker_rate_limiter'
-require 'rate_limiter_v2_api'
 require 'concurrency_rate_limiter'
 require 'new_relic_custom_attributes'
 require 'zipkin'
@@ -23,7 +22,6 @@ module VCAP::CloudController
       concurrency_rate_limiter_config = concurrency_rate_limiter_config(config)
       rate_limiter_config = rate_limiter_config(config)
       service_broker_rate_limiter_config = service_broker_rate_limiter_config(config)
-      rate_limiter_v2_api_config = rate_limiter_v2_api_config(config)
       logger = access_log(config)
 
       Rack::Builder.new do
@@ -37,7 +35,6 @@ module VCAP::CloudController
         use CloudFoundry::Middleware::ConcurrencyRateLimiter, concurrency_rate_limiter_config if config.get(:concurrency_rate_limiter, :enabled)
         use CloudFoundry::Middleware::RateLimiter, rate_limiter_config if config.get(:rate_limiter, :enabled)
         use CloudFoundry::Middleware::ServiceBrokerRateLimiter, service_broker_rate_limiter_config if config.get(:max_concurrent_service_broker_requests) > 0
-        use CloudFoundry::Middleware::RateLimiterV2API, rate_limiter_v2_api_config if config.get(:rate_limiter_v2_api, :enabled)
 
         use CloudFoundry::Middleware::RequestMetrics, request_metrics
         use CloudFoundry::Middleware::UserContextSetter, configurer
@@ -98,17 +95,6 @@ module VCAP::CloudController
         logger: Steno.logger('cc.service_broker_rate_limiter'),
         max_concurrent_requests: config.get(:max_concurrent_service_broker_requests),
         broker_timeout_seconds: config.get(:broker_client_timeout_seconds)
-      }
-    end
-
-    def rate_limiter_v2_api_config(config)
-      {
-        logger: Steno.logger('cc.rate_limiter_v2_api'),
-        per_process_general_limit: config.get(:rate_limiter_v2_api, :per_process_general_limit),
-        global_general_limit: config.get(:rate_limiter_v2_api, :global_general_limit),
-        per_process_admin_limit: config.get(:rate_limiter_v2_api, :per_process_admin_limit),
-        global_admin_limit: config.get(:rate_limiter_v2_api, :global_admin_limit),
-        interval: config.get(:rate_limiter_v2_api, :reset_interval_in_minutes)
       }
     end
   end

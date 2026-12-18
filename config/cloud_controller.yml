@@ -272,20 +272,10 @@ rate_limiter:
   global_admin_limit: -1
   reset_interval_in_minutes: 60
 
-rate_limiter_v2_api:
-  enabled: false
-  per_process_general_limit: 1000
-  global_general_limit: 10000
-  per_process_admin_limit: 2000
-  global_admin_limit: 20000
-  reset_interval_in_minutes: 60
-
 concurrency_rate_limiter:
   enabled: false
   blocking_limit: 10
   logging_limit: 10
-
-temporary_enable_v2: true
 
 # Rollout gate: when enabled, DELETE of apps/service_instances uses the recursive root-job pipeline.
 temporary_enable_async_recursive_delete:
