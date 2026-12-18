@@ -39,6 +39,7 @@ module CloudFoundry
       let(:frozen_epoch) { frozen_time.to_i }
 
       before do
+        TestConfig.override(trusted_client_ip_header: 'X-Cf-True-Client-Ip')
         middleware.instance_variable_set('@expiring_request_counter', expiring_request_counter)
         allow(expiring_request_counter).to receive(:increment).and_return([1, expires_in])
         Timecop.freeze frozen_time
@@ -130,12 +131,11 @@ module CloudFoundry
           end
 
           context 'when the user is hitting a path containing, but NOT starting with "/internal"' do
-            let(:headers) { ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => 'forwarded_ip' }) }
-            let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/pants/internal/1234', headers: headers) }
+            let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/pants/internal/1234', get_header: '203.0.113.42') }
 
             it 'rate limits them' do
               allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
-              expect(expiring_request_counter).to receive(:increment).with('forwarded_ip', interval, logger).and_return([0, expires_in])
+              expect(expiring_request_counter).to receive(:increment).with('203.0.113.42', interval, logger).and_return([0, expires_in])
               _, response_headers, = middleware.call(unauthenticated_env)
               expect(response_headers['X-RateLimit-Limit']).not_to be_nil
               expect(response_headers['X-RateLimit-Remaining']).not_to be_nil
@@ -178,18 +178,11 @@ module CloudFoundry
           end
         end
 
-        describe 'when the user has a "HTTP_X_FORWARDED_FOR" header from proxy' do
-          let(:forwarded_ip) { 'forwarded_ip' }
-          let(:forwarded_ip_2) { 'forwarded_ip_2' }
-          let(:headers) { ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => forwarded_ip }) }
-          let(:headers_2) { ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => forwarded_ip_2 }) }
-          let(:fake_request) { instance_double(ActionDispatch::Request, headers: headers, ip: 'proxy-ip', fullpath: '/some/path') }
-          let(:fake_request_2) { instance_double(ActionDispatch::Request, headers: headers_2, ip: 'proxy-ip', fullpath: '/some/path') }
-
-          before do
-            allow(fake_request).to receive(:fetch_header).with('HTTP_X_FORWARDED_FOR').and_return(forwarded_ip)
-            allow(fake_request_2).to receive(:fetch_header).with('HTTP_X_FORWARDED_FOR').and_return(forwarded_ip_2)
-          end
+        describe 'when the user has the configured trusted IP header' do
+          let(:forwarded_ip) { '203.0.113.42' }
+          let(:forwarded_ip_2) { '203.0.113.43' }
+          let(:fake_request) { instance_double(ActionDispatch::Request, get_header: forwarded_ip, ip: 'proxy-ip', fullpath: '/some/path') }
+          let(:fake_request_2) { instance_double(ActionDispatch::Request, get_header: forwarded_ip_2, ip: 'proxy-ip', fullpath: '/some/path') }
 
           it 'uses unauthenticated_limit instead of general_limit' do
             allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
@@ -197,7 +190,7 @@ module CloudFoundry
             expect(response_headers['X-RateLimit-Limit']).to eq(global_unauthenticated_limit.to_s)
           end
 
-          it 'identifies them by the "HTTP_X_FORWARDED_FOR" header' do
+          it 'identifies them by the trusted IP header' do
             allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
             expect(expiring_request_counter).to receive(:increment).with(forwarded_ip, interval, logger).and_return([1, expires_in])
             _, response_headers, = middleware.call(unauthenticated_env)
@@ -212,12 +205,11 @@ module CloudFoundry
           end
         end
 
-        describe 'when there is no "HTTP_X_FORWARDED_FOR" header' do
-          let(:headers) { ActionDispatch::Http::Headers.from_hash({ 'X_HEADER' => 'nope' }) }
-          let(:ip) { 'some-ip' }
-          let(:ip_2) { 'some-ip-2' }
-          let(:fake_request) { instance_double(ActionDispatch::Request, headers: headers, ip: ip, fullpath: '/some/path') }
-          let(:fake_request_2) { instance_double(ActionDispatch::Request, headers: headers, ip: ip_2, fullpath: '/some/path') }
+        describe 'when there is no trusted IP header' do
+          let(:ip) { '203.0.113.43' }
+          let(:ip_2) { '203.0.113.44' }
+          let(:fake_request) { instance_double(ActionDispatch::Request, get_header: nil, ip: ip, fullpath: '/some/path') }
+          let(:fake_request_2) { instance_double(ActionDispatch::Request, get_header: nil, ip: ip_2, fullpath: '/some/path') }
 
           it 'uses unauthenticated_limit instead of general_limit' do
             allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
@@ -225,7 +217,7 @@ module CloudFoundry
             expect(response_headers['X-RateLimit-Limit']).to eq(global_unauthenticated_limit.to_s)
           end
 
-          it 'identifies them by the request ip' do
+          it 'identifies them by the Rack-resolved client IP' do
             allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
             expect(expiring_request_counter).to receive(:increment).with(ip, interval, logger).and_return([1, expires_in])
             _, response_headers, = middleware.call(unauthenticated_env)
@@ -238,6 +230,73 @@ module CloudFoundry
             expect(response_headers['X-RateLimit-Remaining']).to eq('70')
             expect(response_headers['X-RateLimit-Reset']).to eq((frozen_epoch + expires_in_2).to_s)
           end
+        end
+      end
+
+      describe 'rotating spoofed forwarding headers' do
+        let(:expiring_request_counter) { ExpiringRequestCounter.new('trusted-ip-regression') }
+        let(:app) { double(:app, call: [401, {}, []]) }
+        let(:per_process_unauthenticated_limit) { 250 }
+        let(:global_unauthenticated_limit) { 250 }
+        let(:interval) { 1 }
+        let(:client_headers) { { 'HTTP_X_CF_TRUE_CLIENT_IP' => '203.0.113.42' } }
+        let(:remote_addr) { '10.0.0.1' }
+        let(:forwarded_client_ip) { '203.0.113.43' }
+
+        before { allow(expiring_request_counter).to receive(:increment).and_call_original }
+
+        shared_examples 'enforces the unauthenticated limit' do
+          it 'rejects request 251 despite rotating both forwarding headers' do
+            statuses = 251.times.map do |index|
+              env = Rack::MockRequest.env_for('/v3/apps').merge(client_headers).merge(
+                'REMOTE_ADDR' => remote_addr
+              )
+              if forwarded_client_ip
+                env['HTTP_X_FORWARDED_FOR'] = "198.51.100.#{index}, #{forwarded_client_ip}, 10.0.0.2"
+                env['HTTP_FORWARDED'] = "for=192.0.2.#{index}"
+              end
+              middleware.call(env).first
+            end
+
+            expect(statuses.first(250)).to all(eq(401))
+            expect(statuses.last).to eq(429)
+          end
+        end
+
+        context 'with a constant trusted IP' do
+          it_behaves_like 'enforces the unauthenticated limit'
+        end
+
+        context 'without a trusted IP' do
+          let(:client_headers) { {} }
+
+          it_behaves_like 'enforces the unauthenticated limit'
+
+          it 'keeps different XFF clients behind the same proxy in separate buckets' do
+            env = Rack::MockRequest.env_for('/v3/apps').merge('REMOTE_ADDR' => '127.0.0.1')
+            first_client = env.merge('HTTP_X_FORWARDED_FOR' => '198.51.100.7, 203.0.113.43, 10.0.0.2')
+            second_client = env.merge('HTTP_X_FORWARDED_FOR' => '198.51.100.7, 203.0.113.44, 10.0.0.2')
+            250.times { middleware.call(first_client) }
+
+            expect(middleware.call(first_client).first).to eq(429)
+            expect(middleware.call(second_client).first).to eq(401)
+          end
+        end
+
+        context 'without a trusted IP or transport peer' do
+          let(:client_headers) { {} }
+          let(:remote_addr) { nil }
+          let(:forwarded_client_ip) { nil }
+
+          it_behaves_like 'enforces the unauthenticated limit'
+        end
+
+        it 'keeps different honest clients in separate buckets' do
+          env = Rack::MockRequest.env_for('/v3/apps').merge('REMOTE_ADDR' => '10.0.0.1')
+          250.times { middleware.call(env.merge('HTTP_X_CF_TRUE_CLIENT_IP' => '203.0.113.42')) }
+
+          expect(middleware.call(env.merge('HTTP_X_CF_TRUE_CLIENT_IP' => '203.0.113.42')).first).to eq(429)
+          expect(middleware.call(env.merge('HTTP_X_CF_TRUE_CLIENT_IP' => '203.0.113.43')).first).to eq(401)
         end
       end
 

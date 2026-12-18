@@ -7,12 +7,17 @@ module CloudFoundry
       subject(:middleware) { CefLogs.new(app, logger, '10.10.10.100') }
       let(:app) { double(:app, call: [200, {}, 'a body']) }
       let(:logger) { double('logger', info: nil) }
-      let(:headers) { ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => 'forwarded_ip, another_forwarded_ip' }) }
+      let(:headers) do
+        ActionDispatch::Http::Headers.from_hash(
+          { 'HTTP_X_CF_TRUE_CLIENT_IP' => '203.0.113.42', 'HTTP_X_FORWARDED_FOR' => 'forwarded_ip, another_forwarded_ip' }
+        )
+      end
       let(:fake_request) do
         instance_double(
           ActionDispatch::Request,
           method: 'request_method',
-          ip: 'ip',
+          ip: '10.0.0.1',
+          get_header: headers['HTTP_X_CF_TRUE_CLIENT_IP'],
           filtered_path: 'filtered_path',
           path: 'plain_path',
           headers: headers,
@@ -24,11 +29,13 @@ module CloudFoundry
           'cf.request_id' => 'ID',
           'cf.user_guid' => 'some-guid',
           'cf.user_name' => 'zach-loves-cake',
+          'REMOTE_ADDR' => '10.0.0.1',
           'HTTP_AUTHORIZATION' => 'bearer stubbed-user-and-id-token'
         }
       end
 
       before do
+        TestConfig.override(trusted_client_ip_header: 'X-Cf-True-Client-Ip')
         allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
       end
 
@@ -55,7 +62,7 @@ module CloudFoundry
             'suser=zach-loves-cake suid=some-guid ' \
             'request=filtered_path ' \
             'requestMethod=request_method ' \
-            'src=forwarded_ip ' \
+            'src=203.0.113.42 ' \
             'dst=10.10.10.100 ' \
             'cs1Label=userAuthenticationMechanism cs1=oauth-access-token ' \
             "cs2Label=vcapRequestId cs2=#{request_id} " \
@@ -67,18 +74,18 @@ module CloudFoundry
           Timecop.return
         end
 
-        context 'when HTTP_X_FORWARDED_FOR is not present' do
+        context 'when the trusted IP header is not present' do
           let(:headers) { ActionDispatch::Http::Headers.from_hash({}) }
 
-          it 'uses request.ip for src' do
+          it 'uses the Rack-resolved IP for src' do
             expect do
               middleware.call(env)
             end.not_to raise_error
 
-            expect(logger).to have_received(:info).with(/src=ip/)
+            expect(logger).to have_received(:info).with(/src=10\.0\.0\.1 /)
           end
 
-          context 'when request.ip is an RFC1918 address' do
+          context 'when REMOTE_ADDR is an RFC1918 address' do
             let(:env) do
               {
                 'cf.request_id' => 'ID',
@@ -195,7 +202,7 @@ module CloudFoundry
             'suser=zach-loves-cake suid=some-guid ' \
             'request=filtered_path ' \
             'requestMethod=a|b ' \
-            'src=forwarded_ip ' \
+            'src=203.0.113.42 ' \
             'dst=10.10.10.100 ' \
             'cs1Label=userAuthenticationMechanism cs1=oauth-access-token ' \
             'cs2Label=vcapRequestId cs2=ID ' \
@@ -218,7 +225,7 @@ module CloudFoundry
             'suser=zach-loves-cake suid=some-guid ' \
             'request=filtered_path ' \
             'requestMethod=a\\\\b ' \
-            'src=forwarded_ip ' \
+            'src=203.0.113.42 ' \
             'dst=10.10.10.100 ' \
             'cs1Label=userAuthenticationMechanism cs1=oauth-access-token ' \
             'cs2Label=vcapRequestId cs2=ID ' \
@@ -241,7 +248,7 @@ module CloudFoundry
             'suser=pot\\\\ato suid=some-guid ' \
             'request=filtered_path ' \
             'requestMethod=request_method ' \
-            'src=forwarded_ip ' \
+            'src=203.0.113.42 ' \
             'dst=10.10.10.100 ' \
             'cs1Label=userAuthenticationMechanism cs1=oauth-access-token ' \
             'cs2Label=vcapRequestId cs2=ID ' \
@@ -264,7 +271,7 @@ module CloudFoundry
             'suser=pot\=ato suid=some-guid ' \
             'request=filtered_path ' \
             'requestMethod=request_method ' \
-            'src=forwarded_ip ' \
+            'src=203.0.113.42 ' \
             'dst=10.10.10.100 ' \
             'cs1Label=userAuthenticationMechanism cs1=oauth-access-token ' \
             'cs2Label=vcapRequestId cs2=ID ' \

@@ -82,6 +82,32 @@ module VCAP::CloudController
     end
 
     describe '.load_from_hash' do
+      describe 'trusted_client_ip_header' do
+        let(:config_hash) { YAMLConfig.safe_load_file('config/cloud_controller.yml') }
+
+        it 'does not trust a header by default' do
+          expect(Config.load_from_hash(config_hash).get(:trusted_client_ip_header)).to be_nil
+        end
+
+        it 'accepts an omitted setting' do
+          config_hash.delete('trusted_client_ip_header')
+
+          expect(Config.load_from_hash(config_hash).get(:trusted_client_ip_header)).to be_nil
+        end
+
+        it 'preserves the configured header name' do
+          config_hash['trusted_client_ip_header'] = 'X-Edge-Client-Ip'
+
+          expect(Config.load_from_hash(config_hash).get(:trusted_client_ip_header)).to eq('X-Edge-Client-Ip')
+        end
+
+        it 'rejects a non-string header name' do
+          config_hash['trusted_client_ip_header'] = ['X-Edge-Client-Ip']
+
+          expect { Config.load_from_hash(config_hash) }.to raise_error(Membrane::SchemaValidationError)
+        end
+      end
+
       it 'raises error if an empty hash is provided' do
         expect do
           Config.load_from_hash({}, context: :api)

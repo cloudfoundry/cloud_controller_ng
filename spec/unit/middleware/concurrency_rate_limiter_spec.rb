@@ -103,15 +103,15 @@ module CloudFoundry
         context 'when using an unauthenticated request (IP-based)' do
           let(:ip_env) { { 'PATH_INFO' => '/v3/apps' } }
           let(:fake_request) do
-            headers = ActionDispatch::Http::Headers.from_hash({ 'HTTP_X_FORWARDED_FOR' => '1.2.3.4' })
-            instance_double(ActionDispatch::Request, fullpath: '/v3/apps', ip: '10.0.0.1', headers: headers)
+            instance_double(ActionDispatch::Request, fullpath: '/v3/apps', ip: '10.0.0.1', get_header: '1.2.3.4')
           end
 
           before do
+            TestConfig.override(trusted_client_ip_header: 'X-Cf-True-Client-Ip')
             allow(ActionDispatch::Request).to receive(:new).and_return(fake_request)
           end
 
-          it 'uses the X-Forwarded-For IP as the user identifier' do
+          it 'uses the trusted IP as the user identifier' do
             middleware.call(ip_env)
             expect(counter).to have_received(:try_increment?).with('1.2.3.4', anything)
           end

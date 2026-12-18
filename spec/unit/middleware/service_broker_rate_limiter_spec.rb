@@ -25,6 +25,35 @@ module CloudFoundry
         allow(app).to receive(:call).and_return([200, {}, 'a body'])
       end
 
+      describe 'unauthenticated client attribution' do
+        let(:user_env) do
+          Rack::MockRequest.env_for('/v2/service_instances', method: 'POST').merge(
+            'REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_CF_TRUE_CLIENT_IP' => '203.0.113.42',
+            'HTTP_X_FORWARDED_FOR' => '198.51.100.7, 203.0.113.43, 10.0.0.2', 'HTTP_FORWARDED' => 'for=198.51.100.8'
+          )
+        end
+
+        before do
+          TestConfig.override(trusted_client_ip_header: 'X-Cf-True-Client-Ip')
+          allow(ActionDispatch::Request).to receive(:new).and_call_original
+        end
+
+        it 'increments and decrements the trusted IP key' do
+          middleware.call(user_env)
+
+          expect(counter).to have_received(:try_increment?).with('203.0.113.42', logger)
+          expect(counter).to have_received(:decrement).with('203.0.113.42', logger)
+        end
+
+        it 'uses the Rack-resolved IP when the trusted header is absent' do
+          user_env.delete('HTTP_X_CF_TRUE_CLIENT_IP')
+          middleware.call(user_env)
+
+          expect(counter).to have_received(:try_increment?).with('203.0.113.43', logger)
+          expect(counter).to have_received(:decrement).with('203.0.113.43', logger)
+        end
+      end
+
       describe 'included requests' do
         let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/v2/service_instances', method: 'PUT') }
 
