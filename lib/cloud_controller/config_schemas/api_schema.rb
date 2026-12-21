@@ -382,22 +382,11 @@ module VCAP::CloudController
           max_concurrent_service_broker_requests: Integer,
           shared_isolation_segment_name: String,
 
-          optional(:rate_limiter_v2_api) => {
-            enabled: bool,
-            per_process_general_limit: Integer,
-            global_general_limit: Integer,
-            per_process_admin_limit: Integer,
-            global_admin_limit: Integer,
-            reset_interval_in_minutes: Integer
-          },
-
           optional(:concurrency_rate_limiter) => {
             enabled: bool,
             optional(:blocking_limit) => Integer,
             optional(:logging_limit) => Integer
           },
-
-          optional(:temporary_enable_v2) => bool,
 
           optional(:temporary_enable_async_recursive_delete) => {
             optional(:apps) => bool,

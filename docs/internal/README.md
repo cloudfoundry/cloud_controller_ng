@@ -167,7 +167,7 @@ Enforced in-app by a Sinatra `before '/staging/*'` filter on the public TLS list
 
 **Auth Mechanism:** Staging basic auth
 
-**Routing:** Public TLS listener (`cc.public_tls.port`, 9024) via `location /v2/` (when `cc.temporary_enable_v2` is true). Not called in BOSH deployments.
+**Routing:** Not nginx-routed (capi-release only exposes `/v2/info` from the `/v2` namespace). Not called in BOSH deployments.
 
 ### GET /staging/packages/:guid
 **Description:** Download a package from the local blobstore.
