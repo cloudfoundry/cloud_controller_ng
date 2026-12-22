@@ -3794,6 +3794,12 @@ RSpec.describe 'Routes Request' do
     describe 'includes' do
       let(:included) { parsed_response['included'].transform_values { |resources| resources.pluck('guid') } }
 
+      it 'returns 400 for an invalid include value' do
+        get "/v3/apps/#{app_model.guid}/routes?include=invalid", nil, admin_header
+        expect(last_response).to have_status_code(400)
+        expect(last_response).to have_error_message("Invalid included resource: 'invalid'")
+      end
+
       it 'includes the domains for the routes' do
         get "/v3/apps/#{app_model.guid}/routes?include=domain", nil, admin_header
         expect(last_response).to have_status_code(200)
@@ -3883,6 +3889,19 @@ RSpec.describe 'Routes Request' do
               'route_policies' => [route_policy.guid]
             )
           end
+        end
+
+        it 'includes only the organization for a user who can read the org that owns the route, but not its space' do
+          set_user_with_header_as_role(user: user, role: 'org_user', org: other_space.organization)
+
+          api_call.call(set_user_with_header_as_role(user: user, role: 'space_developer', org: org, space: space))
+          expect(last_response).to have_status_code(200)
+          expect(included).to match(
+            'domains' => contain_exactly(route1.domain.guid, route2.domain.guid),
+            'spaces' => [space.guid],
+            'organizations' => contain_exactly(org.guid, other_space.organization.guid),
+            'route_policies' => [route_policy.guid]
+          )
         end
 
         it 'includes the related resources for a user who can also read the space that owns the route' do
