@@ -80,7 +80,7 @@ end
 
 group :development do
   gem 'byebug'
-  gem 'debug', '~> 1.11'
+  gem 'debug', '~> 1.12'
   gem 'listen'
   gem 'roodi'
   gem 'ruby-lsp-rspec', require: false
