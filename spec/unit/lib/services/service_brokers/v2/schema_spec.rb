@@ -62,6 +62,26 @@ module VCAP::Services::ServiceBrokers::V2
         end
       end
 
+      context 'when the broker supplies regular expressions' do
+        let(:version) { 'draft-04' }
+
+        it 'does not compile them' do
+          raw_schema['patternProperties'] = { '^network_\d+$' => { 'pattern' => '^\d+$' } }
+          raw_schema['additionalProperties'] = false
+          allow(Regexp).to receive(:new).and_call_original
+
+          expect(schema).to be_valid
+          expect(Regexp).not_to have_received(:new).with('^network_\d+$', any_args)
+          expect(Regexp).not_to have_received(:new).with('^\d+$', any_args)
+        end
+
+        it 'accepts a patternProperties key that Ruby cannot compile' do
+          raw_schema['patternProperties'] = { '[unfinished' => {} }
+
+          expect(schema).to be_valid
+        end
+      end
+
       describe 'metaschema errors' do
         context 'when JSON::Validator returns an error' do
           let(:raw_schema) { { '$schema' => 'http://json-schema.org/draft-04/schema#', properties: true } }
@@ -148,11 +168,26 @@ module VCAP::Services::ServiceBrokers::V2
           end
         end
 
+        context 'when a nested subschema has an external reference' do
+          let(:raw_schema) do
+            {
+              '$schema' => 'http://json-schema.org/draft-04/schema#',
+              'properties' => { 'a' => { 'items' => { 'allOf' => [{ '$ref' => 'http://example.com/nested' }] } } }
+            }
+          end
+
+          it 'is not valid' do
+            expect(schema.validate).to be false
+            expect(schema.errors.full_messages).to eq ['No external references are allowed: Read of URI at http://example.com/nested refused']
+          end
+        end
+
         context 'when the schema has an unknown parse error' do
           let(:raw_schema) { { '$schema' => 'http://json-schema.org/draft-04/schema#' } }
 
           before do
-            allow(JSON::Validator).to receive(:validate!).and_raise('some unknown error')
+            allow(JSON::Validator).to receive(:new).and_call_original
+            allow(JSON::Validator).to receive(:new).with(raw_schema).and_raise('some unknown error')
           end
 
           it 'as schema error message with the error' do
