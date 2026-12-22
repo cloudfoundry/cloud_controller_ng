@@ -1,5 +1,6 @@
 require 'json-schema'
 require 'active_model'
+require 'oj'
 
 module VCAP
   module Services
@@ -59,13 +60,12 @@ module VCAP
             JSON::Validator.schema_reader = JSON::Schema::Reader.new(accept_uri: false, accept_file: false)
 
             begin
-              JSON::Validator.validate!(@schema, {})
+              # Only build the validator (checks drafts and external refs) so broker regexes are never compiled.
+              JSON::Validator.new(@schema)
             rescue JSON::Schema::SchemaError
               add_schema_error_msg('Custom meta schemas are not supported.')
             rescue JSON::Schema::ReadRefused => e
               add_schema_error_msg("No external references are allowed: #{e}")
-            rescue JSON::Schema::ValidationError
-              # We don't care if our input fails validation on broker schema
             rescue StandardError => e
               add_schema_error_msg(e)
             end
