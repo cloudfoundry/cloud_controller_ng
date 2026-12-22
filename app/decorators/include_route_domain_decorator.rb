@@ -10,6 +10,11 @@ module VCAP::CloudController
       def decorate(hash, routes)
         hash[:included] ||= {}
         domain_ids = routes.map(&:domain_id).uniq
+        if domain_ids.empty?
+          hash[:included][:domains] = []
+          return hash
+        end
+
         domains_query = Domain.where(id: domain_ids).order(:name).
                         eager(Presenters::V3::DomainPresenter.associated_resources)
         domains_query = with_readable_domains(domains_query)

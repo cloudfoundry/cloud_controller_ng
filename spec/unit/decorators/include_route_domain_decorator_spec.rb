@@ -43,6 +43,15 @@ module VCAP::CloudController
       expect(hash[:included][:domains].pluck(:guid)).to contain_exactly(domain1.guid, owned_domain.guid, domain_shared_with_org.guid)
     end
 
+    it 'returns an empty list without querying domains when there are no routes' do
+      space = create(:space)
+      set_current_user_as_role(role: 'space_developer', org: space.organization, space: space)
+
+      hash = nil
+      expect { hash = subject.decorate({}, []) }.to have_queried_db_times(/domains/i, 0)
+      expect(hash[:included][:domains]).to eq([])
+    end
+
     describe '.match?' do
       it 'matches include arrays containing "domain"' do
         expect(decorator.match?(%w[potato domain turnip])).to be(true)

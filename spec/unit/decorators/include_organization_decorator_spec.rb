@@ -40,6 +40,14 @@ module VCAP::CloudController
       expect(hash[:included][:organizations].pluck(:guid)).to contain_exactly(organization1.guid)
     end
 
+    it 'returns an empty list without querying organizations when there are no resources' do
+      set_current_user_as_role(role: 'space_developer', org: organization1, space: space1)
+
+      hash = nil
+      expect { hash = subject.decorate({}, []) }.to have_queried_db_times(/organizations/i, 0)
+      expect(hash[:included][:organizations]).to eq([])
+    end
+
     describe '.match?' do
       it 'matches include arrays containing "org"' do
         expect(decorator.match?(%w[potato org turnip])).to be(true)
