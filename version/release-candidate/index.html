@@ -882,6 +882,10 @@ query param can be used with a single resource or a list of resources.</p>
 <td><code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code></td>
 </tr>
 <tr>
+<td><strong>apps/[:guid]/routes</strong></td>
+<td><code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code>, <code class="prettyprint">route_policies</code></td>
+</tr>
+<tr>
 <td><strong>roles</strong></td>
 <td><code class="prettyprint">user</code>, <code class="prettyprint">space</code>, <code class="prettyprint">organization</code></td>
 </tr>
@@ -891,11 +895,11 @@ query param can be used with a single resource or a list of resources.</p>
 </tr>
 <tr>
 <td><strong>routes</strong></td>
-<td><code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code></td>
+<td><code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code>, <code class="prettyprint">route_policies</code></td>
 </tr>
 <tr>
 <td><strong>routes/[:guid]</strong></td>
-<td><code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code></td>
+<td><code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code>, <code class="prettyprint">route_policies</code></td>
 </tr>
 <tr>
 <td><strong>service_plans</strong></td>
@@ -19976,7 +19980,7 @@ curl &quot;https://api.example.org/v3/route_policies?source_guids=d76446a1-f429-
 <tr>
 <td><strong>include</strong></td>
 <td><em>string</em></td>
-<td>Optionally include additional related resources in the response <br>Valid values are <code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code>, <code class="prettyprint">route_policies</code></td>
+<td>Optionally include additional related resources in the response <br>Valid values are <code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code>, <code class="prettyprint">route_policies</code> <br>Related resources that the user cannot read are left out</td>
 </tr>
 </tbody></table>
 
@@ -20194,7 +20198,7 @@ curl &quot;https://api.example.org/v3/route_policies?source_guids=d76446a1-f429-
 <tr>
 <td><strong>include</strong></td>
 <td><em>string</em></td>
-<td>Optionally include a list of unique related resources in the response <br>Valid values are <code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code>, <code class="prettyprint">route_policies</code></td>
+<td>Optionally include a list of unique related resources in the response <br>Valid values are <code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code>, <code class="prettyprint">route_policies</code> <br>Related resources that the user cannot read are left out</td>
 </tr>
 <tr>
 <td><strong>created_ats</strong></td>
@@ -20384,6 +20388,11 @@ curl &quot;https://api.example.org/v3/route_policies?source_guids=d76446a1-f429-
 <td><strong>label_selector</strong></td>
 <td><em>string</em></td>
 <td>A query string containing a list of <a href="#labels-and-selectors">label selector</a> requirements</td>
+</tr>
+<tr>
+<td><strong>include</strong></td>
+<td><em>string</em></td>
+<td>Optionally include a list of unique related resources in the response <br>Valid values are <code class="prettyprint">domain</code>, <code class="prettyprint">space.organization</code>, <code class="prettyprint">space</code>, <code class="prettyprint">route_policies</code> <br>Related resources that the user cannot read are left out</td>
 </tr>
 </tbody></table>
 
