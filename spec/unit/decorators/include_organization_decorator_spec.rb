@@ -11,6 +11,10 @@ module VCAP::CloudController
 
     let(:apps) { [create(:app_model, space: space1), create(:app_model, space: space2), create(:app_model, space: space1)] }
 
+    before do
+      set_current_user_as_admin
+    end
+
     it 'decorates the given hash with organizations from apps in the correct order' do
       wreathless_hash = { foo: 'bar' }
       hash = subject.decorate(wreathless_hash, apps)
@@ -26,6 +30,22 @@ module VCAP::CloudController
       expect(hash[:included][:organizations]).to contain_exactly(Presenters::V3::OrganizationPresenter.new(organization1).to_hash,
                                                                  Presenters::V3::OrganizationPresenter.new(organization2).to_hash)
       expect(hash[:included][:monkeys]).to match_array(%w[zach greg])
+    end
+
+    it 'only includes organizations the user can read' do
+      set_current_user_as_role(role: 'space_developer', org: organization1, space: space1)
+
+      hash = subject.decorate({}, apps)
+
+      expect(hash[:included][:organizations].pluck(:guid)).to contain_exactly(organization1.guid)
+    end
+
+    it 'returns an empty list without querying organizations when there are no resources' do
+      set_current_user_as_role(role: 'space_developer', org: organization1, space: space1)
+
+      hash = nil
+      expect { hash = subject.decorate({}, []) }.to have_queried_db_times(/organizations/i, 0)
+      expect(hash[:included][:organizations]).to eq([])
     end
 
     describe '.match?' do
