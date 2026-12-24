@@ -64,8 +64,8 @@ GEM
       bigdecimal
       rexml
     crass (1.0.10)
-    debug (1.12.0)
-      irb (~> 1.10)
+    debug (1.13.3)
+      irb (~> 1.17)
       reline (>= 0.3.8)
     delayed_job (4.2.0)
       activesupport (>= 3.0, < 9.0)
@@ -248,11 +248,11 @@ GEM
     rb-fsevent (0.11.2)
     rb-inotify (0.11.1)
       ffi (~> 1.0)
-    rbs (4.3.0)
+    rbs (4.4.0)
       logger
       prism (>= 1.6.0)
       tsort
-    rdoc (8.1.0)
+    rdoc (8.2.0)
       erb
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
@@ -456,7 +456,7 @@ DEPENDENCIES
   cgi
   clockwork
   concurrent-ruby
-  debug (~> 1.12)
+  debug (~> 1.13)
   digest-xxhash
   factory_bot (~> 6.7)
   fluent-logger
