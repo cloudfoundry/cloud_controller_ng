@@ -63,7 +63,7 @@ group :test do
   gem 'rspec-collection_matchers'
   gem 'rspec-instafail'
   gem 'rspec-its'
-  gem 'rspec-rails', '~> 8.1.0'
+  gem 'rspec-rails', '~> 8.1.2'
   gem 'rspec-wait'
   gem 'rubocop', '~> 1.93.0'
   gem 'rubocop-capybara'
