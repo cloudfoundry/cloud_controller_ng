@@ -107,12 +107,12 @@ module VCAP::CloudController
           set_current_user(user)
         end
 
-        it 'processes Sequel Validation errors using translate_validation_exception' do
+        it 'returns InvalidRequest when Sequel ValidationFailed error occurs' do
           get '/test_validation_error'
-          expect(decoded_response['description']).to eq('An unknown error occurred.')
+          expect(decoded_response['code']).to eq(10_004)
         end
 
-        it 'processes BlobstoreError using translate_validation_exception' do
+        it 'returns BlobstoreError when a BlobstoreError occurs' do
           get '/test_blobstore_error'
           expect(decoded_response['code']).to eq(150_007)
           expect(decoded_response['description']).to include('three retries')
@@ -229,85 +229,6 @@ module VCAP::CloudController
       end
     end
 
-    describe '#recursive_delete?' do
-      subject(:base_controller) do
-        VCAP::CloudController::RestController::BaseController.new(config, logger, env, params, double(:body), nil, dependencies)
-      end
-
-      context 'when the recursive flag is present' do
-        context 'and the flag is true' do
-          let(:params) { { 'recursive' => 'true' } }
-
-          it { is_expected.to be_recursive_delete }
-        end
-
-        context 'and the flag is false' do
-          let(:params) { { 'recursive' => 'false' } }
-
-          it { is_expected.not_to be_recursive_delete }
-        end
-      end
-
-      context 'when the recursive flag is not present' do
-        it { is_expected.not_to be_recursive_delete }
-      end
-    end
-
-    describe '#async?' do
-      subject(:base_controller) do
-        VCAP::CloudController::RestController::BaseController.new(config, logger, env, params, double(:body), nil, dependencies)
-      end
-      context 'when the async flag is present' do
-        context 'and the flag is true' do
-          let(:params) { { 'async' => 'true' } }
-
-          it { is_expected.to be_async }
-        end
-
-        context 'and the flag is false' do
-          let(:params) { { 'async' => 'false' } }
-
-          it { is_expected.not_to be_async }
-        end
-      end
-
-      context 'when the async flag is not present' do
-        it { is_expected.not_to be_async }
-      end
-    end
-
-    describe '#convert_flag_to_bool' do
-      let(:base_controller) do
-        VCAP::CloudController::RestController::BaseController.new(config, logger, env, params, double(:body), nil, dependencies)
-      end
-
-      context 'when flag is true' do
-        it 'returns true' do
-          expect(base_controller.convert_flag_to_bool('true')).to be(true)
-        end
-      end
-
-      context 'when flag is false' do
-        it 'returns false' do
-          expect(base_controller.convert_flag_to_bool('false')).to be(false)
-        end
-      end
-
-      context 'when flag is nil' do
-        it 'returns false' do
-          expect(base_controller.convert_flag_to_bool(nil)).to be(false)
-        end
-      end
-
-      context 'when flag is not a bool' do
-        it 'raises a 400 error' do
-          expect do
-            base_controller.convert_flag_to_bool('foo')
-          end.to raise_error(CloudController::Errors::ApiError, 'The request is invalid')
-        end
-      end
-    end
-
     describe '#add_warning' do
       it 'sets warnings in the X-Cf-Warnings header' do
         set_current_user(user)
@@ -382,48 +303,6 @@ module VCAP::CloudController
         it 'raises an unauthorized API error' do
           expect do
             base_controller.check_read_permissions!
-          end.to raise_error CloudController::Errors::ApiError
-        end
-      end
-    end
-
-    describe '#check_write_permissions!' do
-      subject(:base_controller) do
-        VCAP::CloudController::RestController::BaseController.new(config, logger, env, params, double(:body), nil, dependencies)
-      end
-
-      before do
-        allow(SecurityContext).to receive_messages(roles: double(:roles, admin?: false, admin_read_only?: false, global_auditor?: false), scopes: [])
-      end
-
-      context 'when the user is an admin' do
-        before do
-          allow(SecurityContext).to receive(:roles).and_return(double(:roles, admin?: true))
-        end
-
-        it 'does not raise an error' do
-          expect do
-            base_controller.check_write_permissions!
-          end.not_to raise_error
-        end
-      end
-
-      context 'when user has write scope' do
-        before do
-          allow(SecurityContext).to receive(:scopes).and_return(['cloud_controller.write'])
-        end
-
-        it 'does not raise an error' do
-          expect do
-            base_controller.check_write_permissions!
-          end.not_to raise_error
-        end
-      end
-
-      context 'when user does not have write scope' do
-        it 'raises an unauthorized API error' do
-          expect do
-            base_controller.check_write_permissions!
           end.to raise_error CloudController::Errors::ApiError
         end
       end

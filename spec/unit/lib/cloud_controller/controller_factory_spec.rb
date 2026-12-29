@@ -15,29 +15,14 @@ module CloudController
         @dependency_locator = DependencyLocator.instance
       end
 
-      it 'instantiates a CrashesController' do
-        controller = @controller_factory.create_controller(VCAP::CloudController::CrashesController)
-        expect(controller).to be_instance_of(VCAP::CloudController::CrashesController)
+      it 'instantiates a controller without dependencies' do
+        controller = @controller_factory.create_controller(VCAP::CloudController::InfoController)
+        expect(controller).to be_instance_of(VCAP::CloudController::InfoController)
       end
 
-      it 'instantiates a SpaceSummariesController' do
-        controller = @controller_factory.create_controller(VCAP::CloudController::SpaceSummariesController)
-        expect(controller).to be_instance_of(VCAP::CloudController::SpaceSummariesController)
-      end
-
-      it 'instantiates a CustomBuildpacksController' do
-        controller = @controller_factory.create_controller(VCAP::CloudController::BuildpacksController)
-        expect(controller).to be_instance_of(VCAP::CloudController::BuildpacksController)
-      end
-
-      it 'instantiates an AppsController' do
-        controller = @controller_factory.create_controller(VCAP::CloudController::AppsController)
-        expect(controller).to be_instance_of(VCAP::CloudController::AppsController)
-      end
-
-      it 'instantiates a SpacesController' do
-        controller = @controller_factory.create_controller(VCAP::CloudController::SpacesController)
-        expect(controller).to be_instance_of(VCAP::CloudController::SpacesController)
+      it 'instantiates a controller with dependencies' do
+        controller = @controller_factory.create_controller(VCAP::CloudController::AppsSSHController)
+        expect(controller).to be_instance_of(VCAP::CloudController::AppsSSHController)
       end
     end
   end

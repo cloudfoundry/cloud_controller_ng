@@ -46,11 +46,6 @@ module VCAP::CloudController
       @needs_unlock = false
     end
 
-    def enqueue_unlock!(job)
-      Jobs::GenericEnqueuer.shared.enqueue(job)
-      @needs_unlock = false
-    end
-
     def needs_unlock?
       @needs_unlock
     end

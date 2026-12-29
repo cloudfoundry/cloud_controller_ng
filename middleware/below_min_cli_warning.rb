@@ -9,7 +9,7 @@ module CloudFoundry
       def call(env)
         status, headers, body = @app.call(env)
 
-        included_endpoints = %w[/v3/spaces /v3/organizations /v2/spaces /v2/organizations]
+        included_endpoints = %w[/v3/spaces /v3/organizations]
 
         if included_endpoints.any? { |ep| env['REQUEST_PATH'].include?(ep) } && is_below_min_cli_version?(env['HTTP_USER_AGENT']) # -- env['REQUEST_PATH'] is a String, not an Array
           # Ensure existing warnings are appended by ',' (unicode %2C)

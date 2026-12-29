@@ -13,7 +13,6 @@ module VCAP::Services::ServiceBrokers
       raise
     end
 
-    # Used in v2 service broker deletion
     def remove(broker)
       cache = cache_services_and_plans(broker)
 

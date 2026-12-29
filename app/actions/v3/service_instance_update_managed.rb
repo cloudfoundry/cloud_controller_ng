@@ -1,3 +1,4 @@
+require 'actions/services/locks/updater_lock'
 require 'services/service_brokers/service_client_provider'
 require 'actions/metadata_update'
 require 'cloud_controller/errors/api_error'

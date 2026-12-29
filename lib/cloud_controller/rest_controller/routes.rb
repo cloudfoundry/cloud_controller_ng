@@ -29,48 +29,7 @@ module VCAP::CloudController::RestController
         end
       end
 
-      def define_routes
-        define_standard_routes
-        define_to_many_routes
-      end
-
       private
-
-      def define_standard_routes
-        [
-          [:post,   path,    :create],
-          [:get,    path,    :enumerate],
-          [:get,    path_guid, :read],
-          [:put,    path_guid, :update],
-          [:delete, path_guid, :delete]
-        ].each do |verb, path, method|
-          define_route(verb, path, method)
-        end
-      end
-
-      def define_to_many_routes
-        to_many_relationships.each do |name, attr|
-          route_for = Array(attr.route_for)
-
-          if route_for.include?(:get)
-            get "#{path_guid}/#{name}" do |api, id|
-              api.dispatch(:enumerate_related, id, name)
-            end
-          end
-
-          if route_for.include?(:put)
-            put "#{path_guid}/#{name}/:other_id" do |api, id, other_id|
-              api.dispatch(:add_related, id, name, other_id)
-            end
-          end
-
-          next unless route_for.include?(:delete)
-
-          delete "#{path_guid}/#{name}/:other_id" do |api, id, other_id|
-            api.dispatch(:remove_related, id, name, other_id)
-          end
-        end
-      end
 
       def controller
         VCAP::CloudController::FrontController

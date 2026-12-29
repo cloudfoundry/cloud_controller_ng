@@ -1,3 +1,5 @@
+require 'actions/services/service_instance_purger'
+
 module VCAP::CloudController
   class Service < Sequel::Model
     plugin :serialization

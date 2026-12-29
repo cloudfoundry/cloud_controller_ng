@@ -4,8 +4,6 @@ require 'repositories/space_event_repository'
 require 'repositories/organization_event_repository'
 require 'repositories/route_event_repository'
 require 'repositories/user_event_repository'
-require 'cloud_controller/rest_controller/object_renderer'
-require 'cloud_controller/rest_controller/paginated_collection_renderer'
 require 'cloud_controller/upload_handler'
 require 'cloud_controller/blob_sender/nginx_blob_sender'
 require 'cloud_controller/blob_sender/default_blob_sender'
@@ -32,7 +30,6 @@ module CloudController
     include Singleton
     include VCAP::CloudController
 
-    LARGE_COLLECTION_SIZE = 10_000
     BUILDPACK_CACHE_DIR = 'buildpack_cache'.freeze
     RESOURCE_POOL_DIR = 'app_bits_cache'.freeze
 
@@ -256,42 +253,6 @@ module CloudController
       AppRepository.new
     end
 
-    def object_renderer
-      create_object_renderer
-    end
-
-    def username_populating_object_renderer
-      create_object_renderer(object_transformer: UsernamePopulator.new(uaa_username_lookup_client))
-    end
-
-    def service_key_credential_object_renderer
-      create_object_renderer(object_transformer: CredhubCredentialPopulator.new(credhub_client))
-    end
-
-    def paginated_collection_renderer
-      create_paginated_collection_renderer
-    end
-
-    def large_paginated_collection_renderer
-      create_paginated_collection_renderer(max_results_per_page: LARGE_COLLECTION_SIZE)
-    end
-
-    def username_populating_collection_renderer
-      create_paginated_collection_renderer(collection_transformer: UsernamePopulator.new(uaa_username_lookup_client))
-    end
-
-    def service_key_credential_collection_renderer
-      create_paginated_collection_renderer(collection_transformer: CredhubCredentialPopulator.new(credhub_client))
-    end
-
-    def username_and_roles_populating_collection_renderer
-      create_paginated_collection_renderer(collection_transformer: UsernamesAndRolesPopulator.new(uaa_username_lookup_client))
-    end
-
-    def router_group_type_populating_collection_renderer
-      create_paginated_collection_renderer(collection_transformer: RouterGroupTypePopulator.new(routing_api_client))
-    end
-
     def uaa_username_lookup_client
       UaaClient.new(
         uaa_target: config.get(:uaa, :internal_url),
@@ -435,35 +396,6 @@ module CloudController
         client_key_path: config.get(:logcache_tls, :key_file),
         tls_subject_name: config.get(:logcache_tls, :subject_name)
       )
-    end
-
-    def create_object_renderer(opts={})
-      eager_loader = VCAP::CloudController::RestController::SecureEagerLoader.new
-      serializer = VCAP::CloudController::RestController::PreloadedObjectSerializer.new
-      object_transformer = opts[:object_transformer]
-
-      VCAP::CloudController::RestController::ObjectRenderer.new(eager_loader, serializer, {
-                                                                  max_inline_relations_depth: config.get(:renderer, :max_inline_relations_depth),
-                                                                  object_transformer: object_transformer
-                                                                })
-    end
-
-    def create_paginated_collection_renderer(opts={})
-      eager_loader = opts[:eager_loader] || VCAP::CloudController::RestController::SecureEagerLoader.new
-      serializer = opts[:serializer] || VCAP::CloudController::RestController::PreloadedObjectSerializer.new
-      max_results_per_page = opts[:max_results_per_page] || config.get(:renderer, :max_results_per_page)
-      max_total_results = opts[:max_total_results] || config.get(:renderer, :max_total_results)
-      default_results_per_page = opts[:default_results_per_page] || config.get(:renderer, :default_results_per_page)
-      max_inline_relations_depth = opts[:max_inline_relations_depth] || config.get(:renderer, :max_inline_relations_depth)
-      collection_transformer = opts[:collection_transformer]
-
-      VCAP::CloudController::RestController::PaginatedCollectionRenderer.new(eager_loader, serializer, {
-                                                                               max_results_per_page:,
-                                                                               default_results_per_page:,
-                                                                               max_inline_relations_depth:,
-                                                                               collection_transformer:,
-                                                                               max_total_results:
-                                                                             })
     end
   end
 

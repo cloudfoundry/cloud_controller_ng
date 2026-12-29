@@ -1,3 +1,4 @@
+require 'actions/services/service_instance_read'
 require 'messages/to_many_relationship_message'
 require 'messages/service_instances_list_message'
 require 'messages/service_instance_update_managed_message'

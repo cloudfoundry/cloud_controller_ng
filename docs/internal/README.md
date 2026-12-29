@@ -160,14 +160,14 @@ These endpoints are only used when CC is configured with `blobstore_type: local`
 
 Enforced in-app by a Sinatra `before '/staging/*'` filter on the public TLS listener. The credentials are configured via `staging.auth.user` / `staging.auth.password` in the CC config (populated from `cc.staging_upload_user` / `cc.staging_upload_password` BOSH properties in local dev). In BOSH deployments, capi-release no longer renders these properties and the endpoints are not nginx-routed.
 
-### GET /v2/buildpacks/:guid/download
-**Description:** Download a buildpack file. This is a `/v2` public-namespace path, its `download` action is exempt from user OAuth and gated by staging basic auth instead.
+### GET /staging/buildpacks/:guid/download
+**Description:** Download an admin buildpack from the local blobstore.
 
 **Intended Consumer:** Diego staging task (local blobstore only; with `storage-cli` Diego receives a signed URL and bypasses this endpoint)
 
 **Auth Mechanism:** Staging basic auth
 
-**Routing:** Not nginx-routed (capi-release only exposes `/v2/info` from the `/v2` namespace). Not called in BOSH deployments.
+**Routing:** Not routed in BOSH deployments, no `location /staging/` nginx block; returns 404 from the catch-all.
 
 ### GET /staging/packages/:guid
 **Description:** Download a package from the local blobstore.

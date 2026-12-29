@@ -41,7 +41,7 @@ module CloudController
           expect(uri.port).to eql tls_port
           expect(uri.user).to eql 'username'
           expect(uri.password).to eql 'password'
-          expect(uri.path).to eql "/v2/buildpacks/#{buildpack.guid}/download"
+          expect(uri.path).to eql "/staging/buildpacks/#{buildpack.guid}/download"
         end
 
         context 'and the package does not exist' do
