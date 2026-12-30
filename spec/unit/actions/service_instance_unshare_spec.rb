@@ -7,7 +7,6 @@ module VCAP::CloudController
     let(:service_instance) { create(:managed_service_instance) }
     let(:user_audit_info) { UserAuditInfo.new(user_guid: 'user-guid-1', user_email: 'user@email.com') }
     let(:target_space) { create(:space) }
-    let(:accepts_incomplete) { true }
 
     before do
       service_instance.add_shared_space(target_space)
@@ -125,15 +124,12 @@ module VCAP::CloudController
 
     context 'when bindings exist in the source space' do
       let(:app) { create(:app_model, space: service_instance.space, name: 'myapp') }
-      let(:delete_binding_action) { instance_double(ServiceBindingDelete) }
-      let(:service_binding) { create(:service_binding, app:, service_instance:) }
+      let!(:service_binding) { create(:service_binding, app:, service_instance:) }
 
       it 'unshares without deleting the binding' do
-        allow(ServiceBindingDelete).to receive(:new).with(user_audit_info, accepts_incomplete) { delete_binding_action }
-        allow(delete_binding_action).to receive(:delete).with([]).and_return([[], []])
-
         service_instance_unshare.unshare(service_instance, target_space, user_audit_info)
         expect(service_instance.shared_spaces).to be_empty
+        expect(service_binding).to exist
       end
     end
   end

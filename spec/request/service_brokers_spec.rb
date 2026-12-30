@@ -92,12 +92,6 @@ RSpec.describe 'V3 service brokers' do
   describe 'GET /v3/service_brokers' do
     let(:api_call) { ->(user_headers) { get '/v3/service_brokers', nil, user_headers } }
 
-    before do
-      stub_request(:get, 'http://example.org/broker-url-v2/v2/catalog').
-        to_return(status: 200, body: catalog('v2-broker').to_json, headers: {})
-      stub_uaa_for('v2-broker')
-    end
-
     it_behaves_like 'paginated response', '/v3/service_brokers' do
       let!(:resources) { create_list(:service_broker, 2) }
     end
@@ -143,10 +137,10 @@ RSpec.describe 'V3 service brokers' do
     end
 
     describe 'global service brokers' do
-      let(:global_broker_request_body_v2) do
+      let(:legacy_broker_request_body) do
         {
-          name: 'v2 broker name',
-          broker_url: 'http://example.org/broker-url-v2',
+          name: 'legacy broker name',
+          broker_url: 'http://example.org/legacy-broker-url',
           auth_username: 'admin',
           auth_password: 'welcome'
         }
@@ -156,8 +150,9 @@ RSpec.describe 'V3 service brokers' do
         create_broker_successfully(global_broker_request_body, with: admin_headers, execute_all_jobs: true)
       end
 
-      let(:global_service_broker_v2) do
-        create_broker_successfully_v2(global_broker_request_body_v2, with: admin_headers)
+      # Brokers registered via the removed v2 API have no state and no metadata
+      let(:legacy_service_broker) do
+        create_legacy_broker(legacy_broker_request_body)
       end
 
       let(:broker_created_with_v3_json) do
@@ -179,20 +174,20 @@ RSpec.describe 'V3 service brokers' do
           metadata: { labels: { potato: 'yam' }, annotations: { style: 'mashed' } }
         }
       end
-      let(:broker_created_with_v2_json) do
+      let(:legacy_broker_json) do
         {
-          guid: global_service_broker_v2.guid,
-          name: global_service_broker_v2.name,
-          url: global_service_broker_v2.broker_url,
+          guid: legacy_service_broker.guid,
+          name: legacy_service_broker.name,
+          url: legacy_service_broker.broker_url,
           created_at: iso8601,
           updated_at: iso8601,
           relationships: {},
           links: {
             self: {
-              href: %r{#{Regexp.escape(link_prefix)}/v3/service_brokers/#{global_service_broker_v2.guid}}
+              href: %r{#{Regexp.escape(link_prefix)}/v3/service_brokers/#{legacy_service_broker.guid}}
             },
             service_offerings: {
-              href: %r{#{Regexp.escape(link_prefix)}/v3/service_offerings\?service_broker_guids=#{global_service_broker_v2.guid}}
+              href: %r{#{Regexp.escape(link_prefix)}/v3/service_offerings\?service_broker_guids=#{legacy_service_broker.guid}}
             }
           },
           metadata: { labels: {}, annotations: {} }
@@ -205,9 +200,9 @@ RSpec.describe 'V3 service brokers' do
             response_objects: [] }.freeze
         )
 
-        h['admin'] = { code: 200, response_objects: [broker_created_with_v3_json, broker_created_with_v2_json] }
-        h['admin_read_only'] = { code: 200, response_objects: [broker_created_with_v3_json, broker_created_with_v2_json] }
-        h['global_auditor'] = { code: 200, response_objects: [broker_created_with_v3_json, broker_created_with_v2_json] }
+        h['admin'] = { code: 200, response_objects: [broker_created_with_v3_json, legacy_broker_json] }
+        h['admin_read_only'] = { code: 200, response_objects: [broker_created_with_v3_json, legacy_broker_json] }
+        h['global_auditor'] = { code: 200, response_objects: [broker_created_with_v3_json, legacy_broker_json] }
 
         h
       end
@@ -851,7 +846,7 @@ RSpec.describe 'V3 service brokers' do
         end
       end
 
-      context 'when the broker is deleted during update using v2 endpoints' do
+      context 'when the broker is deleted during update' do
         it 'fails gracefully' do
           patch("/v3/service_brokers/#{broker.guid}", global_broker_request_body.to_json, admin_headers)
           expect(last_response).to have_status_code(202)
@@ -860,8 +855,7 @@ RSpec.describe 'V3 service brokers' do
           get job_url, {}, admin_headers
           expect(parsed_response).to include('state' => 'PROCESSING')
 
-          delete "/v2/service_brokers/#{broker.guid}", {}, admin_headers
-          expect(last_response).to have_status_code(204)
+          remove_broker(broker)
           expect(VCAP::CloudController::ServiceBroker.all).to be_empty
 
           execute_all_jobs(expected_successes: 0, expected_failures: 1)
@@ -1468,7 +1462,7 @@ RSpec.describe 'V3 service brokers' do
       end
     end
 
-    context 'when the broker is deleted during creation using v2 endpoints' do
+    context 'when the broker is deleted during creation' do
       it 'fails gracefully' do
         create_broker(global_broker_request_body, with: admin_headers)
         expect(last_response).to have_status_code(202)
@@ -1479,8 +1473,7 @@ RSpec.describe 'V3 service brokers' do
 
         broker = VCAP::CloudController::ServiceBroker.last
 
-        delete "/v2/service_brokers/#{broker.guid}", {}, admin_headers
-        expect(last_response).to have_status_code(204)
+        remove_broker(broker)
         expect(VCAP::CloudController::ServiceBroker.all).to be_empty
 
         execute_all_jobs(expected_successes: 0, expected_failures: 1)
@@ -1755,10 +1748,19 @@ RSpec.describe 'V3 service brokers' do
     broker
   end
 
-  def create_broker_successfully_v2(broker_body, with:)
-    post('/v2/service_brokers', broker_body.to_json, with)
-    expect(last_response).to have_status_code(201)
-    VCAP::CloudController::ServiceBroker.last
+  def create_legacy_broker(broker_body)
+    VCAP::CloudController::ServiceBroker.create(
+      name: broker_body[:name],
+      broker_url: broker_body[:broker_url],
+      auth_username: broker_body[:auth_username],
+      auth_password: broker_body[:auth_password]
+    )
+  end
+
+  def remove_broker(broker)
+    VCAP::Services::ServiceBrokers::ServiceBrokerRemover.new(
+      VCAP::CloudController::Repositories::ServiceEventRepository.new(VCAP::CloudController::UserAuditInfo.new(user_guid: 'some-user', user_email: 'some-email'))
+    ).remove(broker)
   end
 
   def expect_error(status:, error: '', description: '')
