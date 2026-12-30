@@ -29,7 +29,7 @@ module CloudController
       def admin_buildpack_download_url(buildpack)
         return nil unless @admin_buildpack_blobstore.exists?(buildpack.key)
 
-        https_basic_auth_uri("/v2/buildpacks/#{buildpack.guid}/download")
+        https_basic_auth_uri("/staging/buildpacks/#{buildpack.guid}/download")
       end
 
       def droplet_download_url(droplet)

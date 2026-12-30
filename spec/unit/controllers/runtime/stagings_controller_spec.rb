@@ -336,6 +336,66 @@ module VCAP::CloudController
       include_examples 'staging bad auth', :get, 'packages'
     end
 
+    describe 'GET /staging/buildpacks/:guid/download' do
+      let(:buildpack) { create(:buildpack, key: 'buildpack-key') }
+      let(:staging_config) do
+        original_staging_config.merge({ nginx: { use_nginx: false } })
+      end
+
+      before do
+        authorize(staging_user, staging_password)
+      end
+
+      def create_test_blob
+        tmpfile = Tempfile.new('staging-test-buildpack')
+        tmpfile.write('test buildpack contents')
+        tmpfile.flush
+        instance_double(CloudController::Blobstore::LocalBlob,
+                        internal_download_url: '/cc-buildpacks/test/blob',
+                        local_path: tmpfile.path)
+      end
+
+      it 'succeeds for valid buildpacks' do
+        buildpack_blobstore = instance_double(CloudController::Blobstore::Client, local?: true)
+        allow(buildpack_blobstore).to receive(:blob).with('buildpack-key').and_return(create_test_blob)
+        allow(CloudController::DependencyLocator.instance).to receive(:buildpack_blobstore).and_return(buildpack_blobstore)
+
+        get "/staging/buildpacks/#{buildpack.guid}/download"
+        expect(last_response.status).to eq(200)
+        expect(last_response.body).to eq('test buildpack contents')
+      end
+
+      it 'returns 404 if the buildpack does not exist' do
+        buildpack_blobstore = instance_double(CloudController::Blobstore::Client, local?: true)
+        allow(CloudController::DependencyLocator.instance).to receive(:buildpack_blobstore).and_return(buildpack_blobstore)
+
+        get '/staging/buildpacks/non-existent-guid/download'
+        expect(last_response.status).to eq(404)
+      end
+
+      it 'returns 404 if the buildpack blob does not exist' do
+        buildpack_blobstore = instance_double(CloudController::Blobstore::Client, local?: true, blob: nil)
+        allow(CloudController::DependencyLocator.instance).to receive(:buildpack_blobstore).and_return(buildpack_blobstore)
+
+        get "/staging/buildpacks/#{buildpack.guid}/download"
+        expect(last_response.status).to eq(404)
+      end
+
+      it 'fails if blobstore is not local' do
+        non_local_blobstore = instance_double(CloudController::Blobstore::Client, local?: false)
+        allow(CloudController::DependencyLocator.instance).to receive(:buildpack_blobstore).and_return(non_local_blobstore)
+
+        get "/staging/buildpacks/#{buildpack.guid}/download"
+        expect(last_response.status).to eq(400)
+      end
+
+      it 'returns 401 for bad credentials' do
+        authorize 'hacker', 'sw0rdf1sh'
+        get "/staging/buildpacks/#{buildpack.guid}/download"
+        expect(last_response.status).to eq(401)
+      end
+    end
+
     describe 'POST /internal/v4/droplets/:guid/upload' do
       include TempFileCreator
 

@@ -290,43 +290,6 @@ module VCAP::CloudController
           end
         end
       end
-
-      context 'GET /v2/buildpacks/:guid/download' do
-        let(:staging_user) { 'user' }
-        let(:staging_password) { 'pass[%3a]word' }
-        let(:staging_config) do
-          {
-            staging: { timeout_in_seconds: 240, auth: { user: staging_user, password: staging_password } },
-            directories: { tmpdir: File.dirname(valid_zip.path) }
-          }
-        end
-
-        before do
-          TestConfig.override(**staging_config)
-          VCAP::CloudController::Buildpack.create_from_hash({ name: 'get_binary_buildpack', stack: nil, key: 'xyz', position: 0 })
-        end
-
-        it 'returns NOT AUTHENTICATED (401) users without correct basic auth' do
-          get "/v2/buildpacks/#{test_buildpack.guid}/download", '{}'
-          expect(last_response.status).to eq(401)
-        end
-
-        it 'lets users with correct basic auth retrieve the bits for a specific buildpack' do
-          put "/v2/buildpacks/#{test_buildpack.guid}/bits", { buildpack: valid_zip }
-          authorize(staging_user, staging_password)
-          allow_any_instance_of(CloudController::Blobstore::LocalClient).to receive(:local?).and_return(false)
-          allow_any_instance_of(CloudController::Blobstore::LocalBlob).to receive(:public_download_url).and_return('http://blobstore.example.com/cc-buildpacks/download')
-          get "/v2/buildpacks/#{test_buildpack.guid}/download"
-          expect(last_response.status).to eq(302)
-          expect(last_response.headers['Location']).to include('cc-buildpacks')
-        end
-
-        it 'returns 404 for missing bits' do
-          authorize(staging_user, staging_password)
-          get "/v2/buildpacks/#{test_buildpack.guid}/download"
-          expect(last_response.status).to eq(404)
-        end
-      end
     end
   end
 end

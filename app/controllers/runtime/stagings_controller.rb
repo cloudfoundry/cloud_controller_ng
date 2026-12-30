@@ -6,7 +6,7 @@ require 'actions/droplet_create'
 module VCAP::CloudController
   class StagingsController < RestController::BaseController
     def self.dependencies
-      %i[droplet_blobstore buildpack_cache_blobstore package_blobstore
+      %i[droplet_blobstore buildpack_cache_blobstore package_blobstore buildpack_blobstore
          blobstore_url_generator missing_blob_handler blob_sender config]
     end
 
@@ -20,7 +20,7 @@ module VCAP::CloudController
        CGI.escape(VCAP::CloudController::Config.config.get(:staging, :auth, :password))]
     end
 
-    attr_reader :config, :blobstore, :buildpack_cache_blobstore, :package_blobstore
+    attr_reader :config, :blobstore, :buildpack_cache_blobstore, :package_blobstore, :buildpack_blobstore
 
     get '/internal/v4/staging_jobs/:guid', :find_job_mtls
     def find_job_mtls(guid)
@@ -117,6 +117,19 @@ module VCAP::CloudController
       @blob_sender.send_blob(blob, self)
     end
 
+    get '/staging/buildpacks/:guid/download', :download_buildpack
+    def download_buildpack(guid)
+      raise ApiError.new_from_details('BlobstoreNotLocal') unless buildpack_blobstore.local?
+
+      buildpack = Buildpack.find(guid:)
+      raise ApiError.new_from_details('NotFound', guid) if buildpack.nil?
+
+      blob = buildpack_blobstore.blob(buildpack.key)
+      raise ApiError.new_from_details('NotFound', guid) if blob.nil?
+
+      @blob_sender.send_blob(blob, self)
+    end
+
     private
 
     def inject_dependencies(dependencies)
@@ -124,6 +137,7 @@ module VCAP::CloudController
       @blobstore = dependencies.fetch(:droplet_blobstore)
       @buildpack_cache_blobstore = dependencies.fetch(:buildpack_cache_blobstore)
       @package_blobstore = dependencies.fetch(:package_blobstore)
+      @buildpack_blobstore = dependencies.fetch(:buildpack_blobstore)
       @blobstore_url_generator = dependencies.fetch(:blobstore_url_generator)
       @config = dependencies.fetch(:config)
       @missing_blob_handler = dependencies.fetch(:missing_blob_handler)
