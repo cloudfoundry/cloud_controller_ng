@@ -72,7 +72,7 @@ group :test do
   gem 'rubocop-rspec', '~> 3.11'
   gem 'rubocop-rspec_rails'
   gem 'rubocop-sequel', '~> 0.4.1'
-  gem 'simplecov', '~> 1.3', require: false
+  gem 'simplecov', '~> 1.4', require: false
   gem 'timecop'
   gem 'webmock', '> 2.3.1'
   gem 'webrick', '~> 1.9.2'
