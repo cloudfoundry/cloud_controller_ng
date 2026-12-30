@@ -18,5 +18,14 @@ RSpec.describe 'Internal Log Access Endpoint' do
 
       it_behaves_like 'permissions for single object endpoint', ALL_PERMISSIONS
     end
+
+    context 'when the guid is for a process' do
+      let(:process_model) { create(:process_model) }
+
+      it 'returns 200' do
+        get "/internal/v4/log_access/#{process_model.guid}", nil, admin_headers
+        expect(last_response.status).to eq(200)
+      end
+    end
   end
 end
