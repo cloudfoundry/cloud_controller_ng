@@ -22,21 +22,10 @@ module CloudController
       DependencyLocator.instance
     end
 
-    def default_dependencies
-      {
-        object_renderer: dependency_locator.object_renderer,
-        collection_renderer: dependency_locator.paginated_collection_renderer
-      }
-    end
-
     def dependencies_for_class(klass)
-      custom_dependencies = if klass.respond_to?(:dependencies)
-                              fetch_dependencies(klass.dependencies)
-                            else
-                              {}
-                            end
+      return {} unless klass.respond_to?(:dependencies)
 
-      default_dependencies.merge(custom_dependencies)
+      fetch_dependencies(klass.dependencies)
     end
 
     def fetch_dependencies(dependency_names)

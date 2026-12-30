@@ -39,6 +39,7 @@ require 'vcap/sequel_add_association_dependencies_monkeypatch'
 require 'access/access'
 
 require 'cloud_controller/security_context'
+require 'cloud_controller/security/access_context'
 require 'cloud_controller/jobs'
 require 'cloud_controller/background_job_environment'
 require 'cloud_controller/bosh_errand_environment'
@@ -108,7 +109,6 @@ require 'cloud_controller/route_validator'
 require 'cloud_controller/integer_array_serializer'
 require 'cloud_controller/port_generator'
 
-require 'cloud_controller/route_binding_message'
 require 'cloud_controller/process_route_handler'
 
 require 'cloud_controller/isolation_segment_selector'

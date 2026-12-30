@@ -44,7 +44,7 @@ module CloudFoundry
             end
           end
 
-          %w[/v3/spaces /v2/spaces /v3/organizations /v2/organizations].each do |endpoint|
+          %w[/v3/spaces /v3/organizations].each do |endpoint|
             it "sets X-Cf-Warnings header for #{endpoint}" do
               _, headers = subject.call(env.merge!({ 'REQUEST_PATH' => endpoint }))
               expect(headers['X-Cf-Warnings']).to eq(subject.escaped_warning)

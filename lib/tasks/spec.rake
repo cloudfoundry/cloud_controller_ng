@@ -49,7 +49,6 @@ namespace :spec do
       --runtime-log tmp/parallel_runtime_rspec_main.log \
       --verbose-rerun-command \
       --single spec/integration/ \
-      --single spec/acceptance/ \
       --isolate \
       --exclude-pattern '(spec/isolated_specs/|spec/migrations/)' \
       -- #{path}

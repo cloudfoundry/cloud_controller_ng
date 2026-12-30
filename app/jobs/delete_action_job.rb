@@ -20,11 +20,7 @@ module VCAP::CloudController
         errors = []
 
         begin
-          if delete_action_can_return_warnings?
-            errors, warnings = delete_action.delete(dataset)
-          else
-            errors = delete_action.delete(dataset)
-          end
+          errors = delete_action.delete(dataset)
         rescue StandardError => e
           errors << e
         end
@@ -34,8 +30,6 @@ module VCAP::CloudController
         errors.reject! { |err| err.is_a?(Sequel::NoExistingObject) && err.message.include?("DELETE FROM #{quoted_table_name}") } unless errors.frozen?
 
         raise errors.first unless errors.empty?
-
-        warnings
       end
 
       def job_name_in_configuration
@@ -60,10 +54,6 @@ module VCAP::CloudController
       end
 
       private
-
-      def delete_action_can_return_warnings?
-        delete_action.respond_to?(:can_return_warnings?) && delete_action.can_return_warnings?
-      end
 
       attr_reader :model_class, :delete_action
     end

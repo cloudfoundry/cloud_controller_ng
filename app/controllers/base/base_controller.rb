@@ -1,7 +1,4 @@
-require 'cloud_controller/rest_controller/common_params'
-require 'cloud_controller/rest_controller/messages'
 require 'cloud_controller/rest_controller/routes'
-require 'cloud_controller/security/access_context'
 require 'cloud_controller/basic_auth/basic_auth_authenticator'
 require 'vcap/json_message'
 require 'vcap/rest_api'
@@ -9,12 +6,9 @@ require 'vcap/rest_api'
 module VCAP::CloudController::RestController
   # The base class for all api endpoints.
   class BaseController
-    V2_ROUTE_PREFIX ||= '/v2'.freeze
-
     include VCAP::CloudController
     include CloudController::Errors
     include VCAP::RestAPI
-    include Messages
     include Routes
     extend Forwardable
 
@@ -46,14 +40,9 @@ module VCAP::CloudController::RestController
       @env     = env
       @params  = params
       @body    = body
-      common_params = CommonParams.new(logger)
-      query_string = sinatra.request.query_string if sinatra
-      @opts = common_params.parse(params, query_string)
       @sinatra = sinatra
 
       @queryer = VCAP::CloudController::Permissions.new(VCAP::CloudController::SecurityContext.current_user)
-
-      @access_context = Security::AccessContext.new(queryer)
 
       inject_dependencies(dependencies)
     end
@@ -80,9 +69,7 @@ module VCAP::CloudController::RestController
       check_authentication(operation)
       check_arguments_encoding(args)
       send(operation, *args)
-    rescue Sequel::ValidationFailed => e
-      raise self.class.translate_validation_exception(e, request_attrs)
-    rescue Sequel::HookFailed => e
+    rescue Sequel::ValidationFailed, Sequel::HookFailed => e
       raise CloudController::Errors::ApiError.new_from_details('InvalidRequest', e.message)
     rescue Sequel::DatabaseError => e
       raise self.class.translate_and_log_exception(logger, e)
@@ -99,14 +86,14 @@ module VCAP::CloudController::RestController
     #
     # @return [User] User object for the currently active user
     def user
-      @access_context.user
+      VCAP::CloudController::SecurityContext.current_user
     end
 
     # Fetch the current roles in a Roles object.
     #
     # @return [Roles] Roles object that can be queried for roles
     def roles
-      @access_context.roles
+      VCAP::CloudController::SecurityContext.roles
     end
 
     # see Sinatra::Base#send_file
@@ -153,38 +140,6 @@ module VCAP::CloudController::RestController
       end
     end
 
-    def recursive_delete?
-      params['recursive'] == 'true'
-    end
-
-    def async?
-      params['async'] == 'true'
-    end
-
-    def convert_flag_to_bool(flag)
-      raise CloudController::Errors::ApiError.new_from_details('InvalidRequest') unless ['true', 'false', nil].include? flag
-
-      flag == 'true'
-    end
-
-    # hook called before +create+
-    def before_create; end
-
-    # hook called after +create+
-    def after_create(obj); end
-
-    # hook called before +update+, +add_related+ or +remove_related+
-    def before_update(obj); end
-
-    # hook called after +update+, +add_related+ or +remove_related+
-    def after_update(obj); end
-
-    def check_write_permissions!
-      return if SecurityContext.roles.admin? || SecurityContext.scopes.include?('cloud_controller.write')
-
-      raise CloudController::Errors::ApiError.new_from_details('NotAuthorized')
-    end
-
     def check_read_permissions!
       return if SecurityContext.roles.admin? ||
                 SecurityContext.roles.admin_read_only? ||
@@ -202,85 +157,10 @@ module VCAP::CloudController::RestController
       SecurityContext.current_user_email
     end
 
-    def parse_and_validate_json(body)
-      begin
-        parsed = Oj.load(body) unless body.nil?
-      rescue StandardError => e
-        bad_request!(e.message)
-      end
-
-      bad_request!('invalid request body') unless parsed.is_a?(Hash)
-
-      parsed
-    end
-
-    def bad_request!(message)
-      raise CloudController::Errors::ApiError.new_from_details('MessageParseError', message)
-    end
-
-    def overwrite_request_attr(key, value)
-      @request_attrs = @request_attrs.deep_dup
-      @request_attrs[key] = value
-      @request_attrs.freeze
-    end
-
-    attr_reader :config, :logger, :env, :params, :body, :request_attrs, :queryer
+    attr_reader :config, :logger, :env, :params, :body, :queryer
 
     class << self
       include VCAP::CloudController
-
-      # basename of the class
-      #
-      # @return [String] basename of the class
-      def class_basename
-        name.split('::').last
-      end
-
-      # path
-      #
-      # @return [String] The path/route to the collection associated with
-      # the class.
-      def path
-        "#{V2_ROUTE_PREFIX}/#{path_base}"
-      end
-
-      # Get and set the base of the path for the api endpoint.
-      #
-      # @param [String] base path to the api endpoint, e.g. the apps part of
-      # /v2/apps/...
-      #
-      # @return [String] base path to the api endpoint
-      def path_base(base=nil)
-        @path_base = base if base
-        @path_base ||= class_basename.underscore.sub(/_controller$/, '')
-      end
-
-      # Get and set the allowed query parameters (sent via the q http
-      # query parameter) for this rest/api endpoint.
-      #
-      # @param [Array] args One or more attributes that can be used
-      # as query parameters.
-      #
-      # @return [Set] If called with no arguments, returns the list
-      # of query parameters.
-      def query_parameters(*args)
-        @query_parameters ||= Set.new
-        @query_parameters |= Set.new(args.map(&:to_s)) unless args.empty?
-        @query_parameters
-      end
-
-      # Query params that will be preserved in next and prev urls while doing enum
-      #
-      # @param [Array] args One or more param keys that will be preserved in next
-      # and prev urls
-      #
-      # @return [Set] If called with no arguments, returns the list
-      # of preserve query parameters.
-      def preserve_query_parameters(*args)
-        @preserved_query_params ||= Set.new
-        @preserved_query_params |= args.map(&:to_s) unless args.empty?
-        @preserved_query_params
-      end
 
       def deprecated_endpoint(path, message='Endpoint deprecated')
         controller.after "#{path}*" do

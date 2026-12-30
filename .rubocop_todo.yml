@@ -60,7 +60,6 @@ Lint/SuppressedException:
     - 'app/models/services/service_broker.rb'
     - 'lib/cloud_controller/database_uri_generator.rb'
     - 'lib/vcap/pid_file.rb'
-    - 'spec/unit/actions/v2/route_create_spec.rb'
     - 'spec/unit/lib/services/service_brokers/service_broker_registration_spec.rb'
     - 'spec/unit/models/services/service_broker_spec.rb'
 
@@ -80,7 +79,7 @@ Lint/UnusedMethodArgument:
 # Offense count: 15
 Lint/UselessConstantScoping:
   Exclude:
-    - 'app/controllers/runtime/stagings_controller.rb'
+    - 'app/controllers/internal/stagings_controller.rb'
     - 'app/controllers/v3/service_credential_bindings_controller.rb'
     - 'app/controllers/v3/service_instances_controller.rb'
     - 'app/controllers/v3/service_route_bindings_controller.rb'
@@ -125,12 +124,6 @@ Metrics/PerceivedComplexity:
 # ForbiddenDelimiters: (?i-mx:(^|\s)(EO[A-Z]{1}|END)(\s|$))
 Naming/HeredocDelimiterNaming:
   Exclude:
-    - 'spec/api/documentation/app_bits_api_spec.rb'
-    - 'spec/api/documentation/apps_api_spec.rb'
-    - 'spec/api/documentation/buildpack_cache_api_spec.rb'
-    - 'spec/api/documentation/routes_api_spec.rb'
-    - 'spec/api/documentation/service_instances_api_spec.rb'
-    - 'spec/api/documentation/services_api_spec.rb'
     - 'spec/unit/jobs/deserialization_spec.rb'
     - 'spec/unit/lib/app_packager_spec.rb'
 
@@ -311,7 +304,6 @@ RSpec/OverwritingSetup:
     - 'spec/request/routes_spec.rb'
     - 'spec/request/spaces_spec.rb'
     - 'spec/unit/actions/service_credential_binding_key_create_spec.rb'
-    - 'spec/unit/controllers/runtime/quota_definitions_controller_spec.rb'
     - 'spec/unit/models/runtime/constraints/readiness_health_check_policy_spec.rb'
     - 'spec/unit/queries/deployment_list_fetcher_spec.rb'
     - 'spec/unit/repositories/user_event_repository_spec.rb'
@@ -331,8 +323,6 @@ RSpec/RepeatedDescription:
     - 'spec/request/organizations_spec.rb'
     - 'spec/request/routes_spec.rb'
     - 'spec/unit/actions/route_delete_spec.rb'
-    - 'spec/unit/controllers/runtime/apps_controller_spec.rb'
-    - 'spec/unit/controllers/runtime/shared_domains_controller_spec.rb'
     - 'spec/unit/controllers/v3/application_controller_spec.rb'
     - 'spec/unit/fetchers/label_selector_query_generator_spec.rb'
     - 'spec/unit/lib/app_log_emitter_spec.rb'
@@ -343,9 +333,6 @@ RSpec/RepeatedDescription:
 # Offense count: 30
 RSpec/RepeatedExample:
   Exclude:
-    - 'spec/unit/controllers/runtime/organizations_controller_spec.rb'
-    - 'spec/unit/controllers/runtime/spaces_controller_spec.rb'
-    - 'spec/unit/controllers/services/service_instances_controller_spec.rb'
     - 'spec/unit/controllers/v3/apps_controller_spec.rb'
     - 'spec/unit/lib/vcap/rest_api/attribute_spec.rb'
     - 'spec/unit/messages/feature_flags_list_message_spec.rb'
@@ -359,14 +346,12 @@ RSpec/RepeatedExample:
 # Offense count: 6
 RSpec/RepeatedExampleGroupBody:
   Exclude:
-    - 'spec/unit/lib/rest_controller/paginated_collection_renderer_spec.rb'
     - 'spec/unit/messages/process_update_message_spec.rb'
 
 # Offense count: 26
 RSpec/RepeatedExampleGroupDescription:
   Exclude:
     - 'spec/unit/actions/app_apply_manifest_spec.rb'
-    - 'spec/unit/controllers/runtime/organizations_controller_spec.rb'
     - 'spec/unit/controllers/v3/resource_matches_controller_spec.rb'
     - 'spec/unit/jobs/services/service_binding_state_fetch_spec.rb'
     - 'spec/unit/lib/app_packager_spec.rb'
@@ -444,8 +429,6 @@ RSpec/VerifiedDoubles:
 # Offense count: 4
 RSpec/VoidExpect:
   Exclude:
-    - 'spec/unit/controllers/runtime/organizations_controller_spec.rb'
-    - 'spec/unit/controllers/runtime/spaces_controller_spec.rb'
     - 'spec/unit/jobs/runtime/prune_excess_app_revisions_spec.rb'
 
 # Offense count: 1641
@@ -503,7 +486,6 @@ Style/ArrayIntersect:
 # Configuration parameters: MinBranchesCount.
 Style/CaseLikeIf:
   Exclude:
-    - 'app/controllers/runtime/users_controller.rb'
     - 'app/fetchers/base_list_fetcher.rb'
     - 'lib/vcap/host_system.rb'
     - 'spec/support/shared_examples/jobs/delayed_job.rb'
@@ -527,15 +509,12 @@ Style/CollectionQuerying:
     - 'lib/cloud_controller/diego/docker/staging_action_builder.rb'
     - 'lib/cloud_controller/errands/rotate_database_key.rb'
     - 'spec/support/background_job_helpers.rb'
-    - 'spec/unit/controllers/runtime/app_summaries_controller_spec.rb'
     - 'spec/unit/repositories/app_usage_event_repository_spec.rb'
 
 # Offense count: 6
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/CombinableLoops:
   Exclude:
-    - 'app/controllers/runtime/organizations_controller.rb'
-    - 'app/controllers/runtime/spaces_controller.rb'
     - 'lib/cloud_controller/diego/reporters/instances_reporter.rb'
     - 'spec/linters/migration/add_constraint_name.rb'
     - 'spec/unit/models/runtime/organization_spec.rb'
@@ -554,7 +533,6 @@ Style/DoubleNegation:
     - 'app/models/runtime/shared_domain.rb'
     - 'lib/cloud_controller/dependency_locator.rb'
     - 'spec/support/matchers/be_a_response_like.rb'
-    - 'spec/support/matchers/have_attributes.rb'
     - 'spec/unit/lib/services/service_brokers/v2/response_parser_spec.rb'
 
 # Offense count: 3395
@@ -576,8 +554,6 @@ Style/HashConversion:
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/HashSlice:
   Exclude:
-    - 'app/controllers/services/service_instances_controller.rb'
-    - 'app/controllers/services/service_plans_controller.rb'
     - 'app/presenters/system_environment/service_binding_presenter.rb'
     - 'lib/cloud_controller/blobstore/storage_cli/storage_cli_blob.rb'
     - 'lib/cloud_controller/telemetry_logger.rb'
@@ -614,7 +590,7 @@ Style/NumericPredicate:
 # Offense count: 6
 Style/OpenStructUse:
   Exclude:
-    - 'app/jobs/v2/services/delete_orphaned_binding.rb'
+    - 'app/jobs/services/delete_orphaned_binding.rb'
     - 'app/messages/package_create_message.rb'
     - 'spec/unit/lib/cloud_controller/seeds_spec.rb'
 
@@ -625,10 +601,9 @@ Style/OptionalBooleanParameter:
   Exclude:
     - 'app/access/route_access.rb'
     - 'app/actions/security_group_unapply.rb'
-    - 'app/actions/v2/services/service_binding_delete.rb'
+    - 'app/actions/services/service_binding_delete.rb'
     - 'app/models/services/service_plan.rb'
     - 'app/presenters/error_presenter.rb'
-    - 'app/presenters/v2/process_model_presenter.rb'
     - 'lib/cloud_controller/diego/stager.rb'
     - 'lib/cloud_controller/diego/staging_completion_handler.rb'
     - 'lib/cloud_controller/uaa/uaa_client.rb'
@@ -654,7 +629,6 @@ Style/ReturnNilInPredicateMethodDefinition:
     - 'app/messages/route_destination_update_message.rb'
     - 'app/messages/route_update_destinations_message.rb'
     - 'app/messages/space_delete_unmapped_routes_message.rb'
-    - 'spec/support/legacy_api_dsl.rb'
 
 # Offense count: 117
 # This cop supports unsafe autocorrection (--autocorrect-all).

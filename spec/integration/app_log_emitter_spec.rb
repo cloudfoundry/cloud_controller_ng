@@ -25,16 +25,18 @@ RSpec.describe 'Cloud controller Loggregator Integration', type: :integration do
     @loggregator_server = FakeLoggregatorServer.new(12_345)
     @loggregator_server.start
 
-    org = org_with_default_quota(@authed_headers)
-    org_guid = org.json_body['metadata']['guid']
+    org = make_post_request('/v3/organizations',
+                            { 'name' => "foo_org-#{SecureRandom.uuid}" }.to_json,
+                            @authed_headers)
+    org_guid = org.json_body['guid']
 
-    space = make_post_request('/v2/spaces',
+    space = make_post_request('/v3/spaces',
                               {
                                 'name' => 'foo_space',
-                                'organization_guid' => org_guid
+                                'relationships' => { 'organization' => { 'data' => { 'guid' => org_guid } } }
                               }.to_json,
                               @authed_headers)
-    @space_guid = space.json_body['metadata']['guid']
+    @space_guid = space.json_body['guid']
   end
 
   after(:all) do
@@ -44,14 +46,14 @@ RSpec.describe 'Cloud controller Loggregator Integration', type: :integration do
   end
 
   it 'sends logs to the loggregator' do
-    app = make_post_request('/v2/apps',
+    app = make_post_request('/v3/apps',
                             {
                               'name' => 'foo_app',
-                              'space_guid' => @space_guid
+                              'relationships' => { 'space' => { 'data' => { 'guid' => @space_guid } } }
                             }.to_json,
                             @authed_headers)
 
-    app_id = app.json_body['metadata']['guid']
+    app_id = app.json_body['guid']
     messages = @loggregator_server.messages
 
     expect(messages.size).to eq(1)

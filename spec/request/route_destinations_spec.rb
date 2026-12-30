@@ -54,10 +54,7 @@ RSpec.describe 'Route Destinations Request' do
         actual_dst2_port = parsed_response['destinations'][0]['port']
         expect(actual_dst2_port).to eq(expected_dst2_port)
 
-        get "/v2/apps/#{app_model.guid}", nil, admin_header
-        expect(last_response.status).to eq(200)
-        expect(parsed_response['entity']['ports']).not_to be_nil
-        expect(parsed_response['entity']['ports']).to match_array(expected_exposed_ports)
+        expect(app_model.reload.web_processes.first.open_ports).to match_array(expected_exposed_ports)
       end
     end
   end
@@ -118,10 +115,7 @@ RSpec.describe 'Route Destinations Request' do
         actual_dst2_port = parsed_response['destinations'][0]['port']
         expect(actual_dst2_port).to eq(expected_dst2_port)
 
-        get "/v2/apps/#{app_model.guid}", nil, admin_header
-        expect(last_response.status).to eq(200)
-        expect(parsed_response['entity']['ports']).not_to be_nil
-        expect(parsed_response['entity']['ports']).to match_array(expected_exposed_ports)
+        expect(app_model.reload.web_processes.first.open_ports).to match_array(expected_exposed_ports)
       end
     end
   end

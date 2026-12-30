@@ -1,4 +1,5 @@
 require 'repositories/service_instance_share_event_repository'
+require 'actions/services/locks/lock_check'
 
 module VCAP::CloudController
   class ServiceInstanceRead

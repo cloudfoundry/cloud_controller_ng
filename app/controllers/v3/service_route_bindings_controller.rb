@@ -1,3 +1,4 @@
+require 'actions/services/service_binding_read'
 require 'messages/service_route_binding_create_message'
 require 'messages/service_route_binding_show_message'
 require 'messages/service_route_bindings_list_message'

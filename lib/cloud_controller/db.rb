@@ -35,7 +35,7 @@ module VCAP::CloudController
         db.sql_log_level = opts[:log_level]
         db.extension(:delayed_jobs_log_redaction)
         db.extension :caller_logging
-        db.caller_logging_ignore = /sequel_paginator|query_length_logging|sequel_pg|paginated_collection_renderer|request_query_metrics|default_order_by_id/
+        db.caller_logging_ignore = /sequel_paginator|query_length_logging|sequel_pg|request_query_metrics|default_order_by_id/
         db.caller_logging_formatter = lambda do |caller|
           "(#{caller.sub(%r{^.*/cloud_controller_ng/}, '')})"
         end

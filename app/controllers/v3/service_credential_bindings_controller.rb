@@ -1,3 +1,4 @@
+require 'actions/services/service_binding_read'
 require 'actions/service_credential_binding_app_create'
 require 'actions/service_credential_binding_key_create'
 require 'actions/service_credential_binding_delete'

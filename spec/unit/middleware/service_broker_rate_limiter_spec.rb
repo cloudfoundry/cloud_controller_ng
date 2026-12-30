@@ -10,11 +10,11 @@ module CloudFoundry
       let(:app) { double(:app) }
       let(:logger) { double('logger') }
       let(:instance) { create(:service, instances_retrievable: true) }
-      let(:path_info) { '/v2/service_instances' }
+      let(:path_info) { '/v3/service_instances/some-guid/parameters' }
       let(:user_guid) { SecureRandom.uuid }
       let(:user_env) { { 'cf.user_guid' => user_guid, 'PATH_INFO' => path_info } }
       let(:env) { { 'cf.user_guid' => user_guid, 'PATH_INFO' => path, 'REQUEST_METHOD' => request_method } }
-      let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/v2/service_instances', method: 'POST') }
+      let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/v3/service_instances/some-guid/parameters', method: 'GET') }
       let(:max_concurrent_requests) { 1 }
       let(:broker_timeout_seconds) { 60 }
       let(:counter) { instance_double(ConcurrentRequestCounter, try_increment?: true, decrement: nil) }
@@ -26,7 +26,7 @@ module CloudFoundry
       end
 
       describe 'included requests' do
-        let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/v2/service_instances', method: 'PUT') }
+        let(:fake_request) { instance_double(ActionDispatch::Request, fullpath: '/v3/service_instances/some-guid/parameters', method: 'GET') }
 
         it 'allows a service broker request within the limit' do
           status, = middleware.call(user_env)
@@ -61,17 +61,8 @@ module CloudFoundry
         end
 
         describe 'service endpoints' do
-          context 'v2 and v3 rate limited service endpoints' do
+          context 'v3 rate limited service endpoints' do
             rate_limited_service_endpoints = [
-              %w[/v2/service_instances POST],
-              %w[/v2/service_bindings POST],
-              %w[/v2/service_keys POST],
-              %w[/v2/service_instances PUT],
-              %w[/v2/service_bindings PUT],
-              %w[/v2/service_keys PUT],
-              %w[/v2/service_instances DELETE],
-              %w[/v2/service_bindings DELETE],
-              %w[/v2/service_keys DELETE],
               %w[/v3/service_instances/:guid/parameters GET],
               %w[/v3/service_credential_bindings/:guid/parameters GET],
               %w[/v3/service_route_bindings/:guid/parameters GET]
@@ -147,23 +138,6 @@ module CloudFoundry
 
         before do
           allow(counter).to receive(:try_increment?).and_return(false)
-        end
-
-        context 'when the path is /v2/*' do
-          let(:path_info) { '/v2/service_instances' }
-
-          it 'formats the response error in v2 format' do
-            Timecop.freeze do
-              _, response_headers, body = middleware.call(user_env)
-              json_body = Oj.load(body.first)
-              expect(json_body).to include(
-                'code' => 10_016,
-                'description' => 'Service broker concurrent request limit exceeded',
-                'error_code' => 'CF-ServiceBrokerRateLimitExceeded'
-              )
-              expect(response_headers['Retry-After'].to_i).to be_between((broker_timeout_seconds * 0.5).floor, (broker_timeout_seconds * 1.5).ceil)
-            end
-          end
         end
 
         context 'when the path is /v3/*' do

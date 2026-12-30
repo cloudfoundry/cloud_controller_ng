@@ -4,7 +4,7 @@ require 'messages/service_broker_update_message'
 
 module VCAP
   module CloudController
-    RSpec.describe ServiceBrokerUpdate do
+    RSpec.describe V3::ServiceBrokerUpdate do
       subject(:action) { V3::ServiceBrokerUpdate.new(existing_service_broker, message, event_repository) }
 
       let(:message) { ServiceBrokerUpdateMessage.new(request) }
