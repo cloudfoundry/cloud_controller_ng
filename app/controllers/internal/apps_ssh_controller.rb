@@ -1,7 +1,7 @@
 require 'cloud_controller/diego/process_guid'
 
 module VCAP::CloudController
-  class AppsSSHController < RestController::ModelController
+  class AppsSSHController < RestController::BaseController
     NON_EXISTENT_CURRENT_USER       = 'unknown-user-guid'.freeze
     NON_EXISTENT_CURRENT_USER_EMAIL = 'unknown-user-email'.freeze
 
@@ -18,16 +18,13 @@ module VCAP::CloudController
       @app_event_repository = dependencies.fetch(:app_event_repository)
     end
 
-    model_class_name :ProcessModel
-    self.not_found_exception_name = 'AppNotFound'
-
     get '/internal/apps/:guid/ssh_access/:index', :ssh_access_with_index
 
     def ssh_access_with_index(guid, index)
       index = 'unknown' if index.nil?
 
       check_authentication(:ssh_access_internal)
-      process = find_guid_and_validate_access(:update, guid)
+      process = find_process_and_validate_access(guid)
       raise ApiError.new_from_details('InvalidRequest') unless VCAP::CloudController::AppSshEnabled.new(process).enabled?
 
       record_ssh_authorized_event(process, index)
@@ -41,6 +38,27 @@ module VCAP::CloudController
     end
 
     private
+
+    def find_process_and_validate_access(guid)
+      process = ProcessModel.find(guid:)
+      raise CloudController::Errors::NotFound.new_from_details('AppNotFound', guid) if process.nil?
+
+      raise CloudController::Errors::ApiError.new_from_details('InsufficientScope') unless admin? || SecurityContext.scopes.include?('cloud_controller.write')
+      raise CloudController::Errors::ApiError.new_from_details('NotAuthorized') unless can_update?(process)
+
+      process
+    end
+
+    def admin?
+      SecurityContext.roles.admin?
+    end
+
+    def can_update?(process)
+      return true if admin?
+      return false if process.in_suspended_or_deleting_org? || process.in_suspended_or_deleting_space?
+
+      !!process.space&.has_developer?(SecurityContext.current_user)
+    end
 
     def record_ssh_unauthorized_event(process, index)
       current_user       = SecurityContext.current_user || nil
