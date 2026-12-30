@@ -6,11 +6,6 @@ module VCAP::CloudController
 
     path_base 'buildpacks'
     model_class_name :Buildpack
-    allow_unauthenticated_access only: :download
-    authenticate_basic_auth("#{path}/*/download") do
-      [VCAP::CloudController::Config.config.get(:staging, :auth, :user),
-       CGI.escape(VCAP::CloudController::Config.config.get(:staging, :auth, :password))]
-    end
 
     put "#{path_guid}/bits", :upload
     def upload(guid)
@@ -39,21 +34,9 @@ module VCAP::CloudController
       FileUtils.rm_f(uploaded_file) if uploaded_file
     end
 
-    get "#{path_guid}/download", :download
-    def download(guid)
-      obj = Buildpack.find(guid:)
-      blob_dispatcher.send_or_redirect(guid: obj.key)
-    rescue CloudController::Errors::BlobNotFound
-      raise CloudController::Errors::ApiError.new_from_details('NotFound', guid)
-    end
-
     private
 
     attr_reader :buildpack_blobstore, :upload_handler
-
-    def blob_dispatcher
-      BlobDispatcher.new(blobstore: buildpack_blobstore, controller: self)
-    end
 
     def inject_dependencies(dependencies)
       super
