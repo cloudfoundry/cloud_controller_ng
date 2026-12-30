@@ -25,7 +25,6 @@ module SpecHelperHelper
 
     require 'cloud_controller'
 
-    require 'rspec_api_documentation'
     require 'services'
 
     require 'support/bootstrap/spec_bootstrap'
@@ -83,8 +82,6 @@ module SpecHelperHelper
       rspec_config.include ControllerHelpers, file_path: EscapedPath.join(%w[spec request])
       rspec_config.include RequestSpecHelper, file_path: EscapedPath.join(%w[spec request])
       rspec_config.include LifecycleSpecHelper, file_path: EscapedPath.join(%w[spec request lifecycle])
-      rspec_config.include ApiDsl, type: :api
-      rspec_config.include LegacyApiDsl, type: :legacy_api
 
       rspec_config.include IntegrationHelpers, type: :integration
       rspec_config.include IntegrationHttp, type: :integration
@@ -190,18 +187,6 @@ module SpecHelperHelper
 
       rspec_config.after do
         Timecop.return
-      end
-
-      rspec_config.after(:each, type: :legacy_api) { add_deprecation_warning }
-
-      RspecApiDocumentation.configure do |c|
-        c.app = VCAP::CloudController::RackAppBuilder.new.build(TestConfig.config_instance,
-                                                                VCAP::CloudController::Metrics::RequestMetrics.new,
-                                                                VCAP::CloudController::Logs::RequestLogs.new(Steno.logger('request.logs')))
-        c.format = %i[html json]
-        c.api_name = 'Cloud Foundry API'
-        c.template_path = 'spec/api/documentation/templates'
-        c.curl_host = 'https://api.[your-domain.com]'
       end
     end
   end
