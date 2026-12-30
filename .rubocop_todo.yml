@@ -614,7 +614,7 @@ Style/NumericPredicate:
 # Offense count: 6
 Style/OpenStructUse:
   Exclude:
-    - 'app/jobs/v2/services/delete_orphaned_binding.rb'
+    - 'app/jobs/services/delete_orphaned_binding.rb'
     - 'app/messages/package_create_message.rb'
     - 'spec/unit/lib/cloud_controller/seeds_spec.rb'
 
