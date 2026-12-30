@@ -125,12 +125,6 @@ Metrics/PerceivedComplexity:
 # ForbiddenDelimiters: (?i-mx:(^|\s)(EO[A-Z]{1}|END)(\s|$))
 Naming/HeredocDelimiterNaming:
   Exclude:
-    - 'spec/api/documentation/app_bits_api_spec.rb'
-    - 'spec/api/documentation/apps_api_spec.rb'
-    - 'spec/api/documentation/buildpack_cache_api_spec.rb'
-    - 'spec/api/documentation/routes_api_spec.rb'
-    - 'spec/api/documentation/service_instances_api_spec.rb'
-    - 'spec/api/documentation/services_api_spec.rb'
     - 'spec/unit/jobs/deserialization_spec.rb'
     - 'spec/unit/lib/app_packager_spec.rb'
 

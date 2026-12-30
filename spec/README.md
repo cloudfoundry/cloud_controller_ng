@@ -61,11 +61,6 @@ It is important that these tests still pass, but try not to write any more of th
 
 Used to test integration with [NATs](https://github.com/cloudfoundry/nats-release) & the [DEA](https://github.com/cloudfoundry/dea_ng). Will be removed once support for DEA is dropped.
 
-#### V2 API Doc Tests
-
-Previously used to both generate the v2 API docs and test the user facing JSON response for the v2 API. Instead, write a request spec.
-To view the docs locally, cd into the `docs/v2` folder, run `python -mSimpleHTTPServer`, and navigate to `http://localhost:8000`.
-
 ## Speeding Up Tests
 
 ### Skip Database Recreate
