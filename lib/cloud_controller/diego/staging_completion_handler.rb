@@ -1,3 +1,4 @@
+require 'actions/app_stop'
 require 'actions/staging_cancel'
 
 module VCAP::CloudController
@@ -57,7 +58,10 @@ module VCAP::CloudController
             build.lock!
             build.fail_to_stage!(payload[:error][:id], payload[:error][:message])
 
-            V2::AppStop.stop(build.app, StagingCancel.new(stagers)) if with_start
+            if with_start
+              AppStop.stop_without_event(build.app)
+              StagingCancel.new(stagers).cancel(build.app.builds_dataset.all)
+            end
           end
           Repositories::BuildEventRepository.record_build_failed(build, payload[:error][:id], payload[:error][:message])
         rescue StandardError => e
