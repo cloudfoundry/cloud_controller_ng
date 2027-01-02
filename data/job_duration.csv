@@ -97,3 +97,9 @@ month,job,runs,p50_min
 2026-11,Test-Postgres (postgres:14),68,12.5
 2026-11,Test-Postgres (postgres:15),68,12.8
 2026-11,Test-Postgres (postgres:17),68,12.5
+2026-12,Rubocop,108,2.3
+2026-12,Test-Mysql (mysql:8.0),108,14.0
+2026-12,Test-Mysql (mysql:8.2),108,13.9
+2026-12,Test-Postgres (postgres:14),108,12.0
+2026-12,Test-Postgres (postgres:15),108,11.8
+2026-12,Test-Postgres (postgres:17),108,11.6
